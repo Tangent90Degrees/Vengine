@@ -422,14 +422,14 @@ namespace Vengine {
     }
 
     uint32_t Device::find_memory_type(
-        const uint32_t        type_filter,
-        VkMemoryPropertyFlags properties
+        const uint32_t              type_filter,
+        const VkMemoryPropertyFlags property_flags
     ) const {
         VkPhysicalDeviceMemoryProperties mem_properties;
         vkGetPhysicalDeviceMemoryProperties(physical_device_, &mem_properties);
         for (uint32_t i = 0; i < mem_properties.memoryTypeCount; i++) {
             if (type_filter & (1 << i) &&
-                (mem_properties.memoryTypes[i].propertyFlags & properties) == properties) {
+                (mem_properties.memoryTypes[i].propertyFlags & property_flags) == property_flags) {
                 return i;
             }
         }
@@ -437,11 +437,11 @@ namespace Vengine {
     }
 
     void Device::create_buffer(
-        const VkDeviceSize       size,
-        const VkBufferUsageFlags usage,
-        VkMemoryPropertyFlags    properties,
-        VkBuffer &               buffer,
-        VkDeviceMemory &         buffer_memory
+        const VkDeviceSize          size,
+        const VkBufferUsageFlags    usage,
+        const VkMemoryPropertyFlags property_flags,
+        VkBuffer &                  buffer,
+        VkDeviceMemory &            buffer_memory
     ) const {
         const VkBufferCreateInfo buffer_info {
             .sType                 = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -466,7 +466,7 @@ namespace Vengine {
             .sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             .pNext           = nullptr,
             .allocationSize  = mem_requirements.size,
-            .memoryTypeIndex = find_memory_type(mem_requirements.memoryTypeBits, properties)
+            .memoryTypeIndex = find_memory_type(mem_requirements.memoryTypeBits, property_flags)
         };
 
         if (vkAllocateMemory(device_, &alloc_info, nullptr, &buffer_memory)
@@ -573,10 +573,10 @@ namespace Vengine {
     }
 
     void Device::create_image_with_info(
-        const VkImageCreateInfo &image_info,
-        VkMemoryPropertyFlags    properties,
-        VkImage &                image,
-        VkDeviceMemory &         image_memory
+        const VkImageCreateInfo &   image_info,
+        const VkMemoryPropertyFlags property_flags,
+        VkImage &                   image,
+        VkDeviceMemory &            image_memory
     ) const {
         if (vkCreateImage(device_, &image_info, nullptr, &image) != VK_SUCCESS) {
             throw std::runtime_error("Failed to create image");
@@ -589,7 +589,7 @@ namespace Vengine {
             .sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             .pNext           = nullptr,
             .allocationSize  = mem_requirements.size,
-            .memoryTypeIndex = find_memory_type(mem_requirements.memoryTypeBits, properties)
+            .memoryTypeIndex = find_memory_type(mem_requirements.memoryTypeBits, property_flags)
         };
 
         if (vkAllocateMemory(device_, &alloc_info, nullptr, &image_memory) != VK_SUCCESS) {

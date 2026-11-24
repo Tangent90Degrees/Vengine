@@ -11,6 +11,22 @@
 
 namespace Vengine {
     struct PipelineConfig {
+        VkViewport viewport;
+        VkRect2D   scissor;
+
+        VkPipelineViewportStateCreateInfo      viewport_info;
+        VkPipelineInputAssemblyStateCreateInfo input_assembly_info;
+        VkPipelineRasterizationStateCreateInfo rasterization_info;
+        VkPipelineMultisampleStateCreateInfo   multisample_info;
+        VkPipelineColorBlendAttachmentState    color_blend_attachment;
+        VkPipelineColorBlendStateCreateInfo    color_blend_info;
+        VkPipelineDepthStencilStateCreateInfo  depth_stencil_info;
+
+        VkPipelineLayout pipeline_layout = nullptr;
+        VkRenderPass     render_pass     = nullptr;
+        uint32_t         subpass         = 0;
+
+        PipelineConfig(uint32_t width, uint32_t height);
     };
 
     class Pipeline {
@@ -26,8 +42,6 @@ namespace Vengine {
 
         Pipeline(const Pipeline &)            = delete;
         Pipeline &operator=(const Pipeline &) = delete;
-
-        static PipelineConfig default_config(uint32_t width, uint32_t height);
 
     private:
         Device &device_;

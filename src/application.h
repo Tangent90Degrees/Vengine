@@ -25,7 +25,7 @@ namespace Vengine {
             device_,
             std::filesystem::path(SHADER_DIR) / "simple.vert.spv",
             std::filesystem::path(SHADER_DIR) / "simple.frag.spv",
-            Pipeline::default_config(WIDTH, HEIGHT)
+            { WIDTH, HEIGHT }
         };
     };
 }

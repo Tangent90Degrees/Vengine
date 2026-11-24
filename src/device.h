@@ -55,7 +55,7 @@ namespace Vengine {
 
         [[nodiscard]] uint32_t find_memory_type(
             uint32_t              type_filter,
-            VkMemoryPropertyFlags properties
+            VkMemoryPropertyFlags property_flags
         ) const;
 
         [[nodiscard]] QueueFamilyIndices find_physical_queue_families() const {
@@ -72,7 +72,7 @@ namespace Vengine {
         void create_buffer(
             VkDeviceSize          size,
             VkBufferUsageFlags    usage,
-            VkMemoryPropertyFlags properties,
+            VkMemoryPropertyFlags property_flags,
             VkBuffer &            buffer,
             VkDeviceMemory &      buffer_memory
         ) const;
@@ -92,12 +92,12 @@ namespace Vengine {
 
         void create_image_with_info(
             const VkImageCreateInfo &image_info,
-            VkMemoryPropertyFlags    properties,
+            VkMemoryPropertyFlags    property_flags,
             VkImage &                image,
             VkDeviceMemory &         image_memory
         ) const;
 
-        VkPhysicalDeviceProperties properties;
+        VkPhysicalDeviceProperties properties {};
 
     private:
         void create_instance();

@@ -20,7 +20,7 @@ namespace Vengine {
         glfwTerminate();
     }
 
-    void Window::create_window_surface(VkInstance instance, VkSurfaceKHR *surface) const {
+    void Window::create_window_surface(const VkInstance instance, VkSurfaceKHR *surface) const {
         if (glfwCreateWindowSurface(instance, window_, nullptr, surface) != VK_SUCCESS) {
             throw std::runtime_error("Failed to create window surface");
         }

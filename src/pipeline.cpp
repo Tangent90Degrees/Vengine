@@ -8,24 +8,185 @@
 #include <iostream>
 
 namespace Vengine {
+    PipelineConfig::PipelineConfig(const uint32_t width, const uint32_t height) :
+        viewport {
+            .x        = 0.0F,
+            .y        = 0.0F,
+            .width    = static_cast<float>(width),
+            .height   = static_cast<float>(height),
+            .minDepth = 0.0F,
+            .maxDepth = 1.0F
+        },
+        scissor {
+            .offset { .x = 0, .y = 0 },
+            .extent { .width = width, .height = height }
+        },
+        viewport_info {
+            .sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+            .pNext         = nullptr,
+            .flags         = 0,
+            .viewportCount = 1,
+            .pViewports    = &viewport,
+            .scissorCount  = 1,
+            .pScissors     = &scissor
+        },
+        input_assembly_info {
+            .sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+            .pNext                  = nullptr,
+            .flags                  = 0,
+            .topology               = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+            .primitiveRestartEnable = VK_FALSE
+        },
+        rasterization_info {
+            .sType                   = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+            .pNext                   = nullptr,
+            .flags                   = 0,
+            .depthClampEnable        = VK_FALSE,
+            .rasterizerDiscardEnable = VK_FALSE,
+            .polygonMode             = VK_POLYGON_MODE_FILL,
+            .cullMode                = VK_CULL_MODE_NONE,
+            .frontFace               = VK_FRONT_FACE_CLOCKWISE,
+            .depthBiasEnable         = VK_FALSE,
+            .depthBiasConstantFactor = 0.0F,
+            .depthBiasClamp          = 0.0F,
+            .depthBiasSlopeFactor    = 0.0F,
+            .lineWidth               = 1.0F,
+        },
+        multisample_info {
+            .sType                 = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+            .pNext                 = nullptr,
+            .flags                 = 0,
+            .rasterizationSamples  = VK_SAMPLE_COUNT_1_BIT,
+            .sampleShadingEnable   = VK_FALSE,
+            .minSampleShading      = 1.0F,
+            .pSampleMask           = nullptr,
+            .alphaToCoverageEnable = VK_FALSE,
+            .alphaToOneEnable      = VK_FALSE
+        },
+        color_blend_attachment {
+            .blendEnable         = VK_FALSE,
+            .srcColorBlendFactor = VK_BLEND_FACTOR_ONE,
+            .dstColorBlendFactor = VK_BLEND_FACTOR_ZERO,
+            .colorBlendOp        = VK_BLEND_OP_ADD,
+            .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+            .dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO,
+            .alphaBlendOp        = VK_BLEND_OP_ADD,
+            .colorWriteMask      = VK_COLOR_COMPONENT_R_BIT |
+                              VK_COLOR_COMPONENT_G_BIT |
+                              VK_COLOR_COMPONENT_B_BIT |
+                              VK_COLOR_COMPONENT_A_BIT
+        },
+        color_blend_info {
+            .sType           = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+            .pNext           = nullptr,
+            .flags           = 0,
+            .logicOpEnable   = VK_FALSE,
+            .logicOp         = VK_LOGIC_OP_COPY,
+            .attachmentCount = 1,
+            .pAttachments    = &color_blend_attachment,
+            .blendConstants { 0.0F, 0.0F, 0.0F, 0.0F }
+        },
+        depth_stencil_info {
+            .sType                 = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+            .pNext                 = nullptr,
+            .flags                 = 0,
+            .depthTestEnable       = VK_TRUE,
+            .depthWriteEnable      = VK_TRUE,
+            .depthCompareOp        = VK_COMPARE_OP_LESS,
+            .depthBoundsTestEnable = VK_FALSE,
+            .stencilTestEnable     = VK_FALSE,
+            .front                 = {},
+            .back                  = {},
+            .minDepthBounds        = 0.0F,
+            .maxDepthBounds        = 0.0F
+        } {
+    }
+
+
     Pipeline::Pipeline(
         Device &                     device,
         const std::filesystem::path &vert_path,
         const std::filesystem::path &frag_path,
         const PipelineConfig &       config
-    ) : device_(device) {
+    )
+        : device_(device) {
         const auto vert_code = read_file(vert_path);
         const auto frag_code = read_file(frag_path);
 
-        std::cout << "Vertex shader code size: " << vert_code.size() << std::endl;
-        std::cout << "Fragment shader code size: " << frag_code.size() << std::endl;
+        create_shader_module(vert_code, &vert_shader_module_);
+        create_shader_module(frag_code, &frag_shader_module_);
+
+        VkPipelineShaderStageCreateInfo shader_stages[2] {
+            {
+                .sType               = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                .pNext               = nullptr,
+                .flags               = 0,
+                .stage               = VK_SHADER_STAGE_VERTEX_BIT,
+                .module              = vert_shader_module_,
+                .pName               = "main",
+                .pSpecializationInfo = nullptr
+            },
+            {
+                .sType               = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                .pNext               = nullptr,
+                .flags               = 0,
+                .stage               = VK_SHADER_STAGE_FRAGMENT_BIT,
+                .module              = frag_shader_module_,
+                .pName               = "main",
+                .pSpecializationInfo = nullptr
+            }
+        };
+
+        VkPipelineVertexInputStateCreateInfo vertex_input_info {
+            .sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+            .pNext                           = nullptr,
+            .flags                           = 0,
+            .vertexBindingDescriptionCount   = 0,
+            .pVertexBindingDescriptions      = nullptr,
+            .vertexAttributeDescriptionCount = 0,
+            .pVertexAttributeDescriptions    = nullptr
+        };
+
+        const VkGraphicsPipelineCreateInfo pipeline_info {
+            .sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+            .pNext               = nullptr,
+            .flags               = 0,
+            .stageCount          = 2,
+            .pStages             = shader_stages,
+            .pVertexInputState   = &vertex_input_info,
+            .pInputAssemblyState = &config.input_assembly_info,
+            .pTessellationState  = nullptr,
+            .pViewportState      = &config.viewport_info,
+            .pRasterizationState = &config.rasterization_info,
+            .pMultisampleState   = nullptr,
+            .pDepthStencilState  = &config.depth_stencil_info,
+            .pColorBlendState    = &config.color_blend_info,
+            .pDynamicState       = nullptr,
+            .layout              = config.pipeline_layout,
+            .renderPass          = config.render_pass,
+            .subpass             = config.subpass,
+            .basePipelineHandle  = VK_NULL_HANDLE,
+            .basePipelineIndex   = -1
+        };
+
+        if (
+            vkCreateGraphicsPipelines(
+                device.device(),
+                VK_NULL_HANDLE,
+                1,
+                &pipeline_info,
+                nullptr,
+                &gfx_pipeline_
+            ) != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create graphics pipeline");
+        }
     }
 
-    Pipeline::~Pipeline() = default;
 
-    PipelineConfig Pipeline::default_config(uint32_t width, uint32_t height) {
-        PipelineConfig config;
-        return config;
+    Pipeline::~Pipeline() {
+        vkDestroyShaderModule(device_.device(), vert_shader_module_, nullptr);
+        vkDestroyShaderModule(device_.device(), frag_shader_module_, nullptr);
+        vkDestroyPipeline(device_.device(), gfx_pipeline_, nullptr);
     }
 
 
@@ -53,6 +214,7 @@ namespace Vengine {
         const VkShaderModuleCreateInfo create_info = {
             .sType    = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
             .pNext    = nullptr,
+            .flags    = 0,
             .codeSize = code.size(),
             .pCode    = reinterpret_cast<const uint32_t *>(code.data())
         };
