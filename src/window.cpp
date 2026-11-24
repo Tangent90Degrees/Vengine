@@ -1,0 +1,28 @@
+/**
+ * Vengine window.cpp
+ * Created by Victor Liu on 11/23/26.
+ */
+
+#include "window.h"
+
+namespace Vengine {
+    Window::Window(const int width, const int height, std::string title)
+        : title_(std::move(title)), width_(width), height_(height) {
+        glfwInit();
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+        glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+
+        window_ = glfwCreateWindow(width_, height_, title_.c_str(), nullptr, nullptr);
+    }
+
+    Window::~Window() {
+        glfwDestroyWindow(window_);
+        glfwTerminate();
+    }
+
+    void Window::create_window_surface(VkInstance instance, VkSurfaceKHR *surface) const {
+        if (glfwCreateWindowSurface(instance, window_, nullptr, surface) != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create window surface");
+        }
+    }
+}

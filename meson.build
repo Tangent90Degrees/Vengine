@@ -1,0 +1,38 @@
+project(
+    'Vengine', 'cpp',
+    version : '1.0.0',
+    default_options : ['warning_level=3', 'cpp_std=c++20']
+)
+
+add_project_arguments('-mmacosx-version-min=27.2', language : 'cpp')
+add_project_link_arguments('-mmacosx-version-min=27.2', language : 'cpp')
+
+shader_dir = meson.current_source_dir() / 'shaders'
+add_project_arguments('-DSHADER_DIR="@0@"'.format(shader_dir), language : 'cpp')
+
+#volk_inc = include_directories('external/volk')
+#vma_inc  = include_directories('external/vma')
+
+glfw_dep   = dependency('glfw3')
+vulkan_dep = dependency('vulkan')
+glm_dep    = dependency('glm')
+
+Vulkan = executable(
+    'Vulkan',
+    sources : [
+        'src/main.cpp',
+        'src/application.h',
+        'src/application.cpp',
+        'src/window.h',
+        'src/window.cpp',
+        'src/pipeline.h',
+        'src/pipeline.cpp',
+        'src/device.h',
+        'src/device.cpp'
+    ],
+    # include_directories : [volk_inc, vma_inc],
+    dependencies : [glfw_dep, vulkan_dep, glm_dep],
+    install : true
+)
+
+test('test', Vulkan)
