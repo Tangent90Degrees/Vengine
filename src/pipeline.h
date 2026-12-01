@@ -42,7 +42,7 @@ namespace Vengine {
         Pipeline(const Pipeline &)            = delete;
         Pipeline &operator=(const Pipeline &) = delete;
 
-        void bind(VkCommandBuffer command_buffer);
+        void bind(VkCommandBuffer command_buffer) const;
 
     private:
         Device &device_;

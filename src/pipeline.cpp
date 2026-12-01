@@ -4,8 +4,10 @@
  */
 
 #include "pipeline.h"
+
 #include <fstream>
 #include <iostream>
+#include "model.h"
 
 namespace Vengine {
     PipelineConfig::PipelineConfig(const uint32_t width, const uint32_t height) :
@@ -128,14 +130,19 @@ namespace Vengine {
             }
         };
 
+        auto binding_descriptions
+            = Model::Vertex::binding_descriptions();
+        auto attribute_descriptions
+            = Model::Vertex::attribute_descriptions();
+
         VkPipelineVertexInputStateCreateInfo vertex_input_info {
             .sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
             .pNext                           = nullptr,
             .flags                           = 0,
-            .vertexBindingDescriptionCount   = 0,
-            .pVertexBindingDescriptions      = nullptr,
-            .vertexAttributeDescriptionCount = 0,
-            .pVertexAttributeDescriptions    = nullptr
+            .vertexBindingDescriptionCount   = static_cast<uint32_t>(binding_descriptions.size()),
+            .pVertexBindingDescriptions      = binding_descriptions.data(),
+            .vertexAttributeDescriptionCount = static_cast<uint32_t>(attribute_descriptions.size()),
+            .pVertexAttributeDescriptions    = attribute_descriptions.data()
         };
 
         VkPipelineViewportStateCreateInfo viewport_info {
@@ -191,7 +198,7 @@ namespace Vengine {
     }
 
 
-    void Pipeline::bind(VkCommandBuffer command_buffer) {
+    void Pipeline::bind(const VkCommandBuffer command_buffer) const {
         vkCmdBindPipeline(
             command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, gfx_pipeline_
         );

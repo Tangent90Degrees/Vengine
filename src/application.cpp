@@ -8,6 +8,8 @@
 
 namespace Vengine {
     Application::Application() {
+        load_model();
+
         // Create pipeline layout
         constexpr VkPipelineLayoutCreateInfo layout_info {
             .sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
@@ -106,13 +108,24 @@ namespace Vengine {
             );
 
             pipeline_->bind(command_buffers_[i]);
-            vkCmdDraw(command_buffers_[i], 3, 1, 0, 0);
+            model_->bind(command_buffers_[i]);
+            model_->draw(command_buffers_[i]);
 
             vkCmdEndRenderPass(command_buffers_[i]);
             if (vkEndCommandBuffer(command_buffers_[i]) != VK_SUCCESS) {
                 throw std::runtime_error("Failed to record command buffer");
             }
         }
+    }
+
+
+    void Application::load_model() {
+        std::vector<Model::Vertex> vertices {
+            { { 0.0F, -0.5F } },
+            { { 0.5F, 0.5F } },
+            { { -0.5F, 0.5F } }
+        };
+        model_ = std::make_unique<Model>(device_, vertices);
     }
 
 

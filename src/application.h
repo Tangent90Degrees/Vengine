@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <memory>
 #include "device.h"
+#include "model.h"
 #include "pipeline.h"
 #include "swap_chain.h"
 #include "window.h"
@@ -35,8 +36,10 @@ namespace Vengine {
         VkPipelineLayout             pipeline_layout_ = VK_NULL_HANDLE;
         std::unique_ptr<Pipeline>    pipeline_;
         std::vector<VkCommandBuffer> command_buffers_;
+        std::unique_ptr<Model>       model_;
 
         void create_command_buffers();
+        void load_model();
 
         void draw_frame();
     };
