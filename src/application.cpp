@@ -39,6 +39,7 @@ namespace Vengine {
         );
 
         // Create command buffers
+        create_command_buffers();
     }
 
     Application::~Application() {
@@ -48,6 +49,83 @@ namespace Vengine {
     void Application::run() {
         while (!window_.should_close()) {
             glfwPollEvents();
+            draw_frame();
+        }
+        vkDeviceWaitIdle(device_.device());
+    }
+
+    void Application::create_command_buffers() {
+        command_buffers_.resize(swap_chain_.imageCount());
+
+        const VkCommandBufferAllocateInfo alloc_info {
+            .sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+            .pNext              = nullptr,
+            .commandPool        = device_.command_pool(),
+            .level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+            .commandBufferCount = static_cast<uint32_t>(command_buffers_.size())
+        };
+
+        if (
+            vkAllocateCommandBuffers(
+                device_.device(), &alloc_info, command_buffers_.data()
+            ) != VK_SUCCESS
+        ) {
+            throw std::runtime_error("Failed to allocate command buffers");
+        }
+
+        for (size_t i = 0; i < command_buffers_.size(); ++i) {
+            VkCommandBufferBeginInfo begin_info {
+                .sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+                .pNext            = nullptr,
+                .flags            = 0,
+                .pInheritanceInfo = nullptr
+            };
+            if (vkBeginCommandBuffer(command_buffers_[i], &begin_info) != VK_SUCCESS) {
+                throw std::runtime_error("Failed to begin recording command buffer");
+            }
+
+            std::array<VkClearValue, 2> clear_values {};
+            clear_values[0].color        = { { 0.1F, 0.1F, 0.1F, 0.1F } };
+            clear_values[1].depthStencil = { .depth = 1.0F, .stencil = 0 };
+
+            VkRenderPassBeginInfo render_pass_begin_info {
+                .sType       = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+                .pNext       = nullptr,
+                .renderPass  = swap_chain_.render_pass(),
+                .framebuffer = swap_chain_.frame_buffer(i),
+                .renderArea {
+                    .offset { .x = 0, .y = 0 },
+                    .extent = swap_chain_.getSwapChainExtent()
+                },
+                .clearValueCount = static_cast<uint32_t>(clear_values.size()),
+                .pClearValues    = clear_values.data()
+            };
+
+            vkCmdBeginRenderPass(
+                command_buffers_[i], &render_pass_begin_info, VK_SUBPASS_CONTENTS_INLINE
+            );
+
+            pipeline_->bind(command_buffers_[i]);
+            vkCmdDraw(command_buffers_[i], 3, 1, 0, 0);
+
+            vkCmdEndRenderPass(command_buffers_[i]);
+            if (vkEndCommandBuffer(command_buffers_[i]) != VK_SUCCESS) {
+                throw std::runtime_error("Failed to record command buffer");
+            }
+        }
+    }
+
+
+    void Application::draw_frame() {
+        uint32_t img_index;
+        auto     res = swap_chain_.acquireNextImage(&img_index);
+        if (res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR) {
+            throw std::runtime_error("Failed to acquire framebuffer image");
+        }
+
+        res = swap_chain_.submitCommandBuffers(&command_buffers_[img_index], &img_index);
+        if (res != VK_SUCCESS) {
+            throw std::runtime_error("Failed to submit command buffer");
         }
     }
 }

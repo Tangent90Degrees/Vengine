@@ -191,6 +191,13 @@ namespace Vengine {
     }
 
 
+    void Pipeline::bind(VkCommandBuffer command_buffer) {
+        vkCmdBindPipeline(
+            command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, gfx_pipeline_
+        );
+    }
+
+
     std::vector<char> Pipeline::read_file(const std::filesystem::path &path) {
         std::ifstream file(path, std::ios::ate | std::ios::binary);
         if (!file.is_open()) {
