@@ -1,0 +1,87 @@
+#pragma once
+
+#include <vector>
+#include <vulkan/vulkan.h>
+#include "device.h"
+
+namespace Vengine {
+    class SwapChain {
+    public:
+        static constexpr int MAX_FRAMES_IN_FLIGHT = 2;
+
+        SwapChain(Device &deviceRef, VkExtent2D windowExtent);
+        ~SwapChain();
+
+        SwapChain(const SwapChain &)            = delete;
+        SwapChain &operator=(const SwapChain &) = delete;
+
+        [[nodiscard]] VkFramebuffer frame_buffer(const size_t index) const {
+            return swap_chain_framebuffers_[index];
+        }
+
+        [[nodiscard]] VkRenderPass render_pass() const {
+            return render_pass_;
+        }
+
+        [[nodiscard]] VkImageView image_view(const size_t index) const {
+            return swap_chain_image_views_[index];
+        }
+
+        size_t      imageCount() { return swapChainImages.size(); }
+        VkFormat    getSwapChainImageFormat() { return swapChainImageFormat; }
+        VkExtent2D  getSwapChainExtent() { return swapChainExtent; }
+        uint32_t    width() { return swapChainExtent.width; }
+        uint32_t    height() { return swapChainExtent.height; }
+
+        float extentAspectRatio() {
+            return static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height);
+        }
+
+        VkFormat findDepthFormat();
+
+        VkResult acquireNextImage(uint32_t *imageIndex);
+        VkResult submitCommandBuffers(const VkCommandBuffer *buffers, uint32_t *imageIndex);
+
+    private:
+        void create_swap_chain();
+        void createImageViews();
+        void createDepthResources();
+        void createRenderPass();
+        void createFramebuffers();
+        void createSyncObjects();
+
+        // Helper functions
+        VkSurfaceFormatKHR chooseSwapSurfaceFormat(
+            const std::vector<VkSurfaceFormatKHR> &availableFormats
+        );
+
+        VkPresentModeKHR choose_swap_present_mode(
+            const std::vector<VkPresentModeKHR> &available_present_modes
+        );
+
+        VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR &capabilities);
+
+        VkFormat   swapChainImageFormat;
+        VkExtent2D swapChainExtent;
+
+        std::vector<VkFramebuffer> swap_chain_framebuffers_;
+        VkRenderPass               render_pass_;
+
+        std::vector<VkImage>        depthImages;
+        std::vector<VkDeviceMemory> depthImageMemorys;
+        std::vector<VkImageView>    depthImageViews;
+        std::vector<VkImage>        swapChainImages;
+        std::vector<VkImageView>    swap_chain_image_views_;
+
+        Device &   device;
+        VkExtent2D windowExtent;
+
+        VkSwapchainKHR swapChain;
+
+        std::vector<VkSemaphore> imageAvailableSemaphores;
+        std::vector<VkSemaphore> renderFinishedSemaphores;
+        std::vector<VkFence>     inFlightFences;
+        std::vector<VkFence>     imagesInFlight;
+        size_t                   currentFrame = 0;
+    };
+} // namespace Vengine

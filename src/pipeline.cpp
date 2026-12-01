@@ -21,15 +21,6 @@ namespace Vengine {
             .offset { .x = 0, .y = 0 },
             .extent { .width = width, .height = height }
         },
-        viewport_info {
-            .sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
-            .pNext         = nullptr,
-            .flags         = 0,
-            .viewportCount = 1,
-            .pViewports    = &viewport,
-            .scissorCount  = 1,
-            .pScissors     = &scissor
-        },
         input_assembly_info {
             .sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
             .pNext                  = nullptr,
@@ -147,6 +138,16 @@ namespace Vengine {
             .pVertexAttributeDescriptions    = nullptr
         };
 
+        VkPipelineViewportStateCreateInfo viewport_info {
+            .sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+            .pNext         = nullptr,
+            .flags         = 0,
+            .viewportCount = 1,
+            .pViewports    = &config.viewport,
+            .scissorCount  = 1,
+            .pScissors     = &config.scissor
+        };
+
         const VkGraphicsPipelineCreateInfo pipeline_info {
             .sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
             .pNext               = nullptr,
@@ -156,9 +157,9 @@ namespace Vengine {
             .pVertexInputState   = &vertex_input_info,
             .pInputAssemblyState = &config.input_assembly_info,
             .pTessellationState  = nullptr,
-            .pViewportState      = &config.viewport_info,
+            .pViewportState      = &viewport_info,
             .pRasterizationState = &config.rasterization_info,
-            .pMultisampleState   = nullptr,
+            .pMultisampleState   = &config.multisample_info,
             .pDepthStencilState  = &config.depth_stencil_info,
             .pColorBlendState    = &config.color_blend_info,
             .pDynamicState       = nullptr,

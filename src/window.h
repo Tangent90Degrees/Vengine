@@ -29,6 +29,13 @@ namespace Vengine {
 
         [[nodiscard]] bool should_close() const { return glfwWindowShouldClose(window_); }
 
+        [[nodiscard]] VkExtent2D extent() const {
+            return {
+                .width  = static_cast<uint32_t>(width_),
+                .height = static_cast<uint32_t>(height_)
+            };
+        }
+
         void create_window_surface(VkInstance instance, VkSurfaceKHR *surface) const;
 
     private:

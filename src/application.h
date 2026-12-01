@@ -6,9 +6,12 @@
 #ifndef VENGINE_APPLICATION_H
 #define VENGINE_APPLICATION_H
 
-#include "pipeline.h"
-#include "window.h"
+#include <filesystem>
+#include <memory>
 #include "device.h"
+#include "pipeline.h"
+#include "swap_chain.h"
+#include "window.h"
 
 namespace Vengine {
     class Application {
@@ -16,19 +19,27 @@ namespace Vengine {
         static constexpr int WIDTH  = 1280;
         static constexpr int HEIGHT = 720;
 
+        Application();
+        ~Application();
+
+        Application(const Application &)            = delete;
+        Application &operator=(const Application &) = delete;
+
         void run();
 
     private:
-        Window   window_ { WIDTH, HEIGHT, "Hello Vulkan" };
-        Device   device_ { window_ };
-        Pipeline pipeline_ {
-            device_,
-            std::filesystem::path(SHADER_DIR) / "simple.vert.spv",
-            std::filesystem::path(SHADER_DIR) / "simple.frag.spv",
-            { WIDTH, HEIGHT }
-        };
+        Window    window_ { WIDTH, HEIGHT, "Hello Vulkan" };
+        Device    device_ { window_ };
+        SwapChain swap_chain_ { device_, window_.extent() };
+
+        VkPipelineLayout             pipeline_layout_ = VK_NULL_HANDLE;
+        std::unique_ptr<Pipeline>    pipeline_;
+        std::vector<VkCommandBuffer> command_buffers_;
+
+        void create_command_buffers();
+
+        void draw_frame();
     };
 }
-
 
 #endif // VENGINE_APPLICATION_H

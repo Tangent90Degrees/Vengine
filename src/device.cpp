@@ -189,15 +189,6 @@ namespace Vengine {
             .pEnabledFeatures        = &device_features
         };
 
-        // might not really be necessary anymore because device specific validation layers
-        // have been deprecated
-        if (enable_validation_layers) {
-            create_info.enabledLayerCount   = static_cast<uint32_t>(validation_layers_.size());
-            create_info.ppEnabledLayerNames = validation_layers_.data();
-        } else {
-            create_info.enabledLayerCount = 0;
-        }
-
         if (vkCreateDevice(physical_device_, &create_info, nullptr, &device_)
             != VK_SUCCESS) {
             throw std::runtime_error("Failed to create logical device");
