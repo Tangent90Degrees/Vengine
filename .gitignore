@@ -3,5 +3,8 @@
 .idea/
 .vscode/
 
+# Vibe coding
+.claude/
+
 # builds
 buildDir/

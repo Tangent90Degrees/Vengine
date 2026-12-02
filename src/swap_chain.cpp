@@ -1,9 +1,6 @@
 #include "swap_chain.h"
 
-// std
 #include <array>
-#include <cstdlib>
-#include <cstring>
 #include <iostream>
 #include <limits>
 #include <set>
@@ -14,107 +11,131 @@ namespace Vengine {
         : device_(deviceRef), window_extent_(extent) {
         create_swap_chain();
         createImageViews();
-        createRenderPass();
+        create_render_pass();
         createDepthResources();
         createFramebuffers();
-        createSyncObjects();
+        create_sync_objects();
     }
 
     SwapChain::~SwapChain() {
-        for (auto imageView : swap_chain_image_views_) {
-            vkDestroyImageView(device_.device(), imageView, nullptr);
+        for (const auto image_view : swap_chain_image_views_) {
+            vkDestroyImageView(device_.device(), image_view, nullptr);
         }
         swap_chain_image_views_.clear();
 
-        if (swap_chain_ != nullptr) {
+        if (swap_chain_) {
             vkDestroySwapchainKHR(device_.device(), swap_chain_, nullptr);
             swap_chain_ = nullptr;
         }
 
-        for (int i = 0; i < depth_images_.size(); i++) {
+        for (size_t i = 0; i < depth_images_.size(); i++) {
             vkDestroyImageView(device_.device(), depth_image_views_[i], nullptr);
             vkDestroyImage(device_.device(), depth_images_[i], nullptr);
             vkFreeMemory(device_.device(), depth_image_memories_[i], nullptr);
         }
 
-        for (auto framebuffer : swap_chain_framebuffers_) {
+        for (const auto framebuffer : swap_chain_framebuffers_) {
             vkDestroyFramebuffer(device_.device(), framebuffer, nullptr);
         }
 
         vkDestroyRenderPass(device_.device(), render_pass_, nullptr);
 
-        // cleanup synchronization objects
+        // Cleanup synchronization objects
+        for (const auto sem : render_finished_semaphores_) {
+            vkDestroySemaphore(device_.device(), sem, nullptr);
+        }
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            vkDestroySemaphore(device_.device(), render_finished_semaphores_[i], nullptr);
             vkDestroySemaphore(device_.device(), image_available_semaphores_[i], nullptr);
             vkDestroyFence(device_.device(), in_flight_fences_[i], nullptr);
         }
     }
 
-    VkResult SwapChain::acquireNextImage(uint32_t *imageIndex) {
+    VkResult SwapChain::acquire_next_image(uint32_t *image_index) const {
         vkWaitForFences(
             device_.device(),
             1,
             &in_flight_fences_[current_frame_],
             VK_TRUE,
-            std::numeric_limits<uint64_t>::max());
+            std::numeric_limits<uint64_t>::max()
+        );
 
-        VkResult result = vkAcquireNextImageKHR(
+        const VkResult result = vkAcquireNextImageKHR(
             device_.device(),
             swap_chain_,
             std::numeric_limits<uint64_t>::max(),
             image_available_semaphores_[current_frame_], // must be a not signaled semaphore
             VK_NULL_HANDLE,
-            imageIndex);
+            image_index
+        );
 
         return result;
     }
 
     VkResult SwapChain::submitCommandBuffers(
-        const VkCommandBuffer *buffers, uint32_t *imageIndex) {
-        if (images_in_flight_[*imageIndex] != VK_NULL_HANDLE) {
-            vkWaitForFences(device_.device(), 1, &images_in_flight_[*imageIndex], VK_TRUE, UINT64_MAX);
+        const VkCommandBuffer *buffers, const uint32_t *image_index
+    ) {
+        if (images_in_flight_[*image_index]) {
+            vkWaitForFences(
+                device_.device(),
+                1,
+                &images_in_flight_[*image_index],
+                VK_TRUE,
+                UINT64_MAX
+            );
         }
-        images_in_flight_[*imageIndex] = in_flight_fences_[current_frame_];
+        images_in_flight_[*image_index] = in_flight_fences_[current_frame_];
 
-        VkSubmitInfo submitInfo = {};
-        submitInfo.sType        = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
-        VkSemaphore          waitSemaphores[] = { image_available_semaphores_[current_frame_] };
-        VkPipelineStageFlags waitStages[]     = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
-        submitInfo.waitSemaphoreCount         = 1;
-        submitInfo.pWaitSemaphores            = waitSemaphores;
-        submitInfo.pWaitDstStageMask          = waitStages;
+        const VkSemaphore wait_semaphores[] {
+            image_available_semaphores_[current_frame_]
+        };
 
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pCommandBuffers    = buffers;
+        constexpr VkPipelineStageFlags wait_stages[] {
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+        };
 
-        VkSemaphore signalSemaphores[]  = { render_finished_semaphores_[current_frame_] };
-        submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores    = signalSemaphores;
+        /**
+         * One render-finished semaphore per swap chain image: presentation holds
+         * this semaphore until the image is displayed and re-acquired, so it
+         * must never be reused for a different image while in flight.
+         */
+        const VkSemaphore signal_semaphores[] = { render_finished_semaphores_[*image_index] };
+
+        const VkSubmitInfo submit_info {
+            .sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+            .pNext                = nullptr,
+            .waitSemaphoreCount   = 1,
+            .pWaitSemaphores      = wait_semaphores,
+            .pWaitDstStageMask    = wait_stages,
+            .commandBufferCount   = 1,
+            .pCommandBuffers      = buffers,
+            .signalSemaphoreCount = 1,
+            .pSignalSemaphores    = signal_semaphores
+        };
 
         vkResetFences(device_.device(), 1, &in_flight_fences_[current_frame_]);
         if (
             vkQueueSubmit(
-                device_.graphics_queue(), 1, &submitInfo, in_flight_fences_[current_frame_]
+                device_.graphics_queue(), 1, &submit_info, in_flight_fences_[current_frame_]
             ) != VK_SUCCESS
         ) {
-            throw std::runtime_error("failed to submit draw command buffer!");
+            throw std::runtime_error("Failed to submit draw command buffer");
         }
 
-        VkPresentInfoKHR presentInfo = {};
-        presentInfo.sType            = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+        const VkSwapchainKHR swap_chains[] = { swap_chain_ };
 
-        presentInfo.waitSemaphoreCount = 1;
-        presentInfo.pWaitSemaphores    = signalSemaphores;
+        const VkPresentInfoKHR present_info {
+            .sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+            .pNext              = nullptr,
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores    = signal_semaphores,
+            .swapchainCount     = 1,
+            .pSwapchains        = swap_chains,
+            .pImageIndices      = image_index,
+            .pResults           = nullptr
+        };
 
-        VkSwapchainKHR swapChains[] = { swap_chain_ };
-        presentInfo.swapchainCount  = 1;
-        presentInfo.pSwapchains     = swapChains;
-
-        presentInfo.pImageIndices = imageIndex;
-
-        auto result = vkQueuePresentKHR(device_.present_queue(), &presentInfo);
+        const auto result = vkQueuePresentKHR(device_.present_queue(), &present_info);
 
         current_frame_ = (current_frame_ + 1) % MAX_FRAMES_IN_FLIGHT;
 
@@ -122,64 +143,73 @@ namespace Vengine {
     }
 
     void SwapChain::create_swap_chain() {
-        SwapChainSupportDetails swapChainSupport = device_.swap_chain_support();
+        auto [
+            capabilities,
+            formats,
+            present_modes
+        ] = device_.swap_chain_support();
 
-        VkSurfaceFormatKHR surfaceFormat = choose_swap_surface_format(swapChainSupport.formats);
-        VkPresentModeKHR   presentMode   = choose_swap_present_mode(swapChainSupport.present_modes);
-        VkExtent2D         extent        = chooseSwapExtent(swapChainSupport.capabilities);
+        auto [surface_format, surface_colorspace]
+            = choose_swap_surface_format(formats);
 
-        uint32_t imageCount = swapChainSupport.capabilities.minImageCount + 1;
-        if (swapChainSupport.capabilities.maxImageCount > 0 &&
-            imageCount > swapChainSupport.capabilities.maxImageCount) {
-            imageCount = swapChainSupport.capabilities.maxImageCount;
+        const VkPresentModeKHR present_mode = choose_swap_present_mode(present_modes);
+        const VkExtent2D       extent       = choose_swap_extent(capabilities);
+
+        uint32_t img_count = capabilities.minImageCount + 1;
+        if (capabilities.maxImageCount > 0 && img_count > capabilities.maxImageCount) {
+            img_count = capabilities.maxImageCount;
         }
 
-        VkSwapchainCreateInfoKHR createInfo = {};
-        createInfo.sType                    = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-        createInfo.surface                  = device_.surface();
+        const QueueFamilyIndices indices = device_.find_physical_queue_families();
 
-        createInfo.minImageCount    = imageCount;
-        createInfo.imageFormat      = surfaceFormat.format;
-        createInfo.imageColorSpace  = surfaceFormat.colorSpace;
-        createInfo.imageExtent      = extent;
-        createInfo.imageArrayLayers = 1;
-        createInfo.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        const uint32_t queue_family_indices[] { indices.graphics_family, indices.present_family };
 
-        QueueFamilyIndices indices              = device_.find_physical_queue_families();
-        uint32_t           queueFamilyIndices[] = { indices.graphics_family, indices.present_family };
+        VkSwapchainCreateInfoKHR create_info {
+            .sType                 = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+            .pNext                 = nullptr,
+            .flags                 = 0,
+            .surface               = device_.surface(),
+            .minImageCount         = img_count,
+            .imageFormat           = surface_format,
+            .imageColorSpace       = surface_colorspace,
+            .imageExtent           = extent,
+            .imageArrayLayers      = 1,
+            .imageUsage            = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+            .imageSharingMode      = VK_SHARING_MODE_EXCLUSIVE,
+            .queueFamilyIndexCount = 0,
+            .pQueueFamilyIndices   = nullptr,
+            .preTransform          = capabilities.currentTransform,
+            .compositeAlpha        = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+            .presentMode           = present_mode,
+            .clipped               = VK_TRUE,
+            .oldSwapchain          = VK_NULL_HANDLE
+        };
 
         if (indices.graphics_family != indices.present_family) {
-            createInfo.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
-            createInfo.queueFamilyIndexCount = 2;
-            createInfo.pQueueFamilyIndices   = queueFamilyIndices;
-        } else {
-            createInfo.imageSharingMode      = VK_SHARING_MODE_EXCLUSIVE;
-            createInfo.queueFamilyIndexCount = 0;       // Optional
-            createInfo.pQueueFamilyIndices   = nullptr; // Optional
+            create_info.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
+            create_info.queueFamilyIndexCount = 2;
+            create_info.pQueueFamilyIndices   = queue_family_indices;
         }
 
-        createInfo.preTransform   = swapChainSupport.capabilities.currentTransform;
-        createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-
-        createInfo.presentMode = presentMode;
-        createInfo.clipped     = VK_TRUE;
-
-        createInfo.oldSwapchain = VK_NULL_HANDLE;
-
-        if (vkCreateSwapchainKHR(device_.device(), &createInfo, nullptr, &swap_chain_) != VK_SUCCESS) {
-            throw std::runtime_error("failed to create swap chain!");
+        if (vkCreateSwapchainKHR(device_.device(), &create_info, nullptr, &swap_chain_)
+            != VK_SUCCESS) {
+            throw std::runtime_error("Failed to create swap chain");
         }
 
         // we only specified a minimum number of images in the swap chain, so the implementation is
         // allowed to create a swap chain with more. That's why we'll first query the final number of
-        // images with vkGetSwapchainImagesKHR, then resize the container and finally call it again to
+        // images with `vkGetSwapchainImagesKHR`, then resize the container and finally call it again to
         // retrieve the handles.
-        vkGetSwapchainImagesKHR(device_.device(), swap_chain_, &imageCount, nullptr);
-        swap_chain_images_.resize(imageCount);
-        vkGetSwapchainImagesKHR(device_.device(), swap_chain_, &imageCount, swap_chain_images_.data());
+        vkGetSwapchainImagesKHR(
+            device_.device(), swap_chain_, &img_count, nullptr
+        );
+        swap_chain_images_.resize(img_count);
+        vkGetSwapchainImagesKHR(
+            device_.device(), swap_chain_, &img_count, swap_chain_images_.data()
+        );
 
-        swap_chain_image_format_ = surfaceFormat.format;
-        swap_chain_extent_      = extent;
+        swap_chain_image_format_ = surface_format;
+        swap_chain_extent_       = extent;
     }
 
     void SwapChain::createImageViews() {
@@ -203,63 +233,78 @@ namespace Vengine {
         }
     }
 
-    void SwapChain::createRenderPass() {
-        VkAttachmentDescription depthAttachment {};
-        depthAttachment.format         = findDepthFormat();
-        depthAttachment.samples        = VK_SAMPLE_COUNT_1_BIT;
-        depthAttachment.loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        depthAttachment.storeOp        = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        depthAttachment.initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-        depthAttachment.finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    void SwapChain::create_render_pass() {
+        const VkAttachmentDescription depth_attachment {
+            .flags          = 0,
+            .format         = find_depth_format(),
+            .samples        = VK_SAMPLE_COUNT_1_BIT,
+            .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
+            .storeOp        = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+            .stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+            .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+            .initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED,
+            .finalLayout    = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        };
 
-        VkAttachmentReference depthAttachmentRef {};
-        depthAttachmentRef.attachment = 1;
-        depthAttachmentRef.layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        constexpr VkAttachmentReference depth_attachment_ref {
+            .attachment = 1,
+            .layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+        };
 
-        VkAttachmentDescription colorAttachment = {};
-        colorAttachment.format                  = swap_chain_image_format();
-        colorAttachment.samples                 = VK_SAMPLE_COUNT_1_BIT;
-        colorAttachment.loadOp                  = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        colorAttachment.storeOp                 = VK_ATTACHMENT_STORE_OP_STORE;
-        colorAttachment.stencilStoreOp          = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        colorAttachment.stencilLoadOp           = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        colorAttachment.initialLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
-        colorAttachment.finalLayout             = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        const VkAttachmentDescription color_attachment {
+            .flags          = 0,
+            .format         = swap_chain_image_format(),
+            .samples        = VK_SAMPLE_COUNT_1_BIT,
+            .loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR,
+            .storeOp        = VK_ATTACHMENT_STORE_OP_STORE,
+            .stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+            .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+            .initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED,
+            .finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+        };
 
-        VkAttachmentReference colorAttachmentRef = {};
-        colorAttachmentRef.attachment            = 0;
-        colorAttachmentRef.layout                = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        constexpr VkAttachmentReference color_attachment_ref {
+            .attachment = 0,
+            .layout     = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+        };
 
-        VkSubpassDescription subpass    = {};
-        subpass.pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS;
-        subpass.colorAttachmentCount    = 1;
-        subpass.pColorAttachments       = &colorAttachmentRef;
-        subpass.pDepthStencilAttachment = &depthAttachmentRef;
+        const VkSubpassDescription subpass {
+            .flags                   = 0,
+            .pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS,
+            .colorAttachmentCount    = 1,
+            .pColorAttachments       = &color_attachment_ref,
+            .pDepthStencilAttachment = &depth_attachment_ref,
+        };
 
-        VkSubpassDependency dependency = {};
-        dependency.srcSubpass          = VK_SUBPASS_EXTERNAL;
-        dependency.srcAccessMask       = 0;
-        dependency.srcStageMask        =
-            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstSubpass   = 0;
-        dependency.dstStageMask =
-            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-        dependency.dstAccessMask =
-            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        constexpr VkSubpassDependency dependency {
+            .srcSubpass   = VK_SUBPASS_EXTERNAL,
+            .dstSubpass   = 0,
+            .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                            VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                            VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT,
+            .srcAccessMask = 0,
+            .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                             VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+            .dependencyFlags = 0
+        };
 
-        std::array<VkAttachmentDescription, 2> attachments    = { colorAttachment, depthAttachment };
-        VkRenderPassCreateInfo                 renderPassInfo = {};
-        renderPassInfo.sType                                  = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-        renderPassInfo.attachmentCount                        = static_cast<uint32_t>(attachments.size());
-        renderPassInfo.pAttachments                           = attachments.data();
-        renderPassInfo.subpassCount                           = 1;
-        renderPassInfo.pSubpasses                             = &subpass;
-        renderPassInfo.dependencyCount                        = 1;
-        renderPassInfo.pDependencies                          = &dependency;
+        const std::array attachments = { color_attachment, depth_attachment };
 
-        if (vkCreateRenderPass(device_.device(), &renderPassInfo, nullptr, &render_pass_) != VK_SUCCESS) {
+        const VkRenderPassCreateInfo render_pass_info {
+            .sType           = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+            .pNext           = nullptr,
+            .flags           = 0,
+            .attachmentCount = static_cast<uint32_t>(attachments.size()),
+            .pAttachments    = attachments.data(),
+            .subpassCount    = 1,
+            .pSubpasses      = &subpass,
+            .dependencyCount = 1,
+            .pDependencies   = &dependency
+        };
+
+        if (vkCreateRenderPass(device_.device(), &render_pass_info, nullptr, &render_pass_)
+            != VK_SUCCESS) {
             throw std::runtime_error("failed to create render pass!");
         }
     }
@@ -267,97 +312,133 @@ namespace Vengine {
     void SwapChain::createFramebuffers() {
         swap_chain_framebuffers_.resize(image_count());
         for (size_t i = 0; i < image_count(); i++) {
-            std::array<VkImageView, 2> attachments = { swap_chain_image_views_[i], depth_image_views_[i] };
+            std::array attachments {
+                swap_chain_image_views_[i], depth_image_views_[i]
+            };
+            auto [width, height] = swap_chain_extent();
 
-            VkExtent2D              swapChainExtent = swap_chain_extent();
-            VkFramebufferCreateInfo framebufferInfo = {};
-            framebufferInfo.sType                   = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-            framebufferInfo.renderPass              = render_pass_;
-            framebufferInfo.attachmentCount         = static_cast<uint32_t>(attachments.size());
-            framebufferInfo.pAttachments            = attachments.data();
-            framebufferInfo.width                   = swapChainExtent.width;
-            framebufferInfo.height                  = swapChainExtent.height;
-            framebufferInfo.layers                  = 1;
+            VkFramebufferCreateInfo framebuffer_info {
+                .sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+                .pNext           = nullptr,
+                .flags           = 0,
+                .renderPass      = render_pass_,
+                .attachmentCount = static_cast<uint32_t>(attachments.size()),
+                .pAttachments    = attachments.data(),
+                .width           = width,
+                .height          = height,
+                .layers          = 1
+            };
 
-            if (vkCreateFramebuffer(
+            if (
+                vkCreateFramebuffer(
                     device_.device(),
-                    &framebufferInfo,
+                    &framebuffer_info,
                     nullptr,
-                    &swap_chain_framebuffers_[i]) != VK_SUCCESS) {
-                throw std::runtime_error("failed to create framebuffer!");
+                    &swap_chain_framebuffers_[i]
+                ) != VK_SUCCESS
+            ) {
+                throw std::runtime_error("Failed to create framebuffer");
             }
         }
     }
 
     void SwapChain::createDepthResources() {
-        VkFormat   depthFormat     = findDepthFormat();
-        VkExtent2D swapChainExtent = swap_chain_extent();
+        const VkFormat depth_format = find_depth_format();
+
+        auto [width, height] = swap_chain_extent();
 
         depth_images_.resize(image_count());
         depth_image_memories_.resize(image_count());
         depth_image_views_.resize(image_count());
 
-        for (int i = 0; i < depth_images_.size(); i++) {
-            VkImageCreateInfo imageInfo {};
-            imageInfo.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-            imageInfo.imageType     = VK_IMAGE_TYPE_2D;
-            imageInfo.extent.width  = swapChainExtent.width;
-            imageInfo.extent.height = swapChainExtent.height;
-            imageInfo.extent.depth  = 1;
-            imageInfo.mipLevels     = 1;
-            imageInfo.arrayLayers   = 1;
-            imageInfo.format        = depthFormat;
-            imageInfo.tiling        = VK_IMAGE_TILING_OPTIMAL;
-            imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-            imageInfo.usage         = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-            imageInfo.samples       = VK_SAMPLE_COUNT_1_BIT;
-            imageInfo.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
-            imageInfo.flags         = 0;
+        for (size_t i = 0; i < depth_images_.size(); i++) {
+            VkImageCreateInfo img_info {
+                .sType                 = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+                .pNext                 = nullptr,
+                .flags                 = 0,
+                .imageType             = VK_IMAGE_TYPE_2D,
+                .format                = depth_format,
+                .extent                = { .width = width, .height = height, .depth = 1 },
+                .mipLevels             = 1,
+                .arrayLayers           = 1,
+                .samples               = VK_SAMPLE_COUNT_1_BIT,
+                .tiling                = VK_IMAGE_TILING_OPTIMAL,
+                .usage                 = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                .sharingMode           = VK_SHARING_MODE_EXCLUSIVE,
+                .queueFamilyIndexCount = 0,
+                .pQueueFamilyIndices   = nullptr,
+                .initialLayout         = VK_IMAGE_LAYOUT_UNDEFINED
+            };
 
             device_.create_image_with_info(
-                imageInfo,
+                img_info,
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                 depth_images_[i],
                 depth_image_memories_[i]
             );
 
-            VkImageViewCreateInfo viewInfo {};
-            viewInfo.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-            viewInfo.image                           = depth_images_[i];
-            viewInfo.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
-            viewInfo.format                          = depthFormat;
-            viewInfo.subresourceRange.aspectMask     = VK_IMAGE_ASPECT_DEPTH_BIT;
-            viewInfo.subresourceRange.baseMipLevel   = 0;
-            viewInfo.subresourceRange.levelCount     = 1;
-            viewInfo.subresourceRange.baseArrayLayer = 0;
-            viewInfo.subresourceRange.layerCount     = 1;
+            VkImageViewCreateInfo viewInfo {
+                .sType      = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+                .pNext      = nullptr,
+                .flags      = 0,
+                .image      = depth_images_[i],
+                .viewType   = VK_IMAGE_VIEW_TYPE_2D,
+                .format     = depth_format,
+                .components = {},
+                .subresourceRange {
+                    .aspectMask     = VK_IMAGE_ASPECT_DEPTH_BIT,
+                    .baseMipLevel   = 0,
+                    .levelCount     = 1,
+                    .baseArrayLayer = 0,
+                    .layerCount     = 1
+                }
+            };
 
-            if (vkCreateImageView(device_.device(), &viewInfo, nullptr, &depth_image_views_[i]) != VK_SUCCESS) {
-                throw std::runtime_error("failed to create texture image view!");
+            if (vkCreateImageView(device_.device(), &viewInfo, nullptr, &depth_image_views_[i])
+                != VK_SUCCESS) {
+                throw std::runtime_error("Failed to create texture image view");
             }
         }
     }
 
-    void SwapChain::createSyncObjects() {
+    void SwapChain::create_sync_objects() {
         image_available_semaphores_.resize(MAX_FRAMES_IN_FLIGHT);
-        render_finished_semaphores_.resize(MAX_FRAMES_IN_FLIGHT);
+        render_finished_semaphores_.resize(image_count()); // one per swap chain image
         in_flight_fences_.resize(MAX_FRAMES_IN_FLIGHT);
         images_in_flight_.resize(image_count(), VK_NULL_HANDLE);
 
-        VkSemaphoreCreateInfo semaphoreInfo = {};
-        semaphoreInfo.sType                 = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        constexpr VkSemaphoreCreateInfo semaphore_info {
+            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0
+        };
 
-        VkFenceCreateInfo fenceInfo = {};
-        fenceInfo.sType             = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-        fenceInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
+        constexpr VkFenceCreateInfo fence_info {
+            .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = VK_FENCE_CREATE_SIGNALED_BIT
+        };
 
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            if (vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &image_available_semaphores_[i]) !=
-                VK_SUCCESS ||
-                vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &render_finished_semaphores_[i]) !=
-                VK_SUCCESS ||
-                vkCreateFence(device_.device(), &fenceInfo, nullptr, &in_flight_fences_[i]) != VK_SUCCESS) {
-                throw std::runtime_error("failed to create synchronization objects for a frame!");
+            if (
+                vkCreateSemaphore(
+                    device_.device(), &semaphore_info, nullptr, &image_available_semaphores_[i]
+                ) != VK_SUCCESS ||
+                vkCreateFence(
+                    device_.device(), &fence_info, nullptr, &in_flight_fences_[i]
+                ) != VK_SUCCESS
+            ) {
+                throw std::runtime_error("Failed to create synchronization objects for a frame");
+            }
+        }
+
+        for (size_t i = 0; i < image_count(); i++) {
+            if (
+                vkCreateSemaphore(
+                    device_.device(), &semaphore_info, nullptr, &render_finished_semaphores_[i]
+                ) != VK_SUCCESS
+            ) {
+                throw std::runtime_error("Failed to create synchronization objects for a frame");
             }
         }
     }
@@ -397,23 +478,26 @@ namespace Vengine {
         return VK_PRESENT_MODE_FIFO_KHR;
     }
 
-    VkExtent2D SwapChain::chooseSwapExtent(const VkSurfaceCapabilitiesKHR &capabilities) {
+    VkExtent2D SwapChain::choose_swap_extent(const VkSurfaceCapabilitiesKHR &capabilities) const {
         if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
             return capabilities.currentExtent;
-        } else {
-            VkExtent2D actualExtent = window_extent_;
-            actualExtent.width      = std::max(
-                capabilities.minImageExtent.width,
-                std::min(capabilities.maxImageExtent.width, actualExtent.width));
-            actualExtent.height = std::max(
-                capabilities.minImageExtent.height,
-                std::min(capabilities.maxImageExtent.height, actualExtent.height));
-
-            return actualExtent;
         }
+
+        VkExtent2D actual_extent = window_extent_;
+
+        actual_extent.width = std::max(
+            capabilities.minImageExtent.width,
+            std::min(capabilities.maxImageExtent.width, actual_extent.width)
+        );
+        actual_extent.height = std::max(
+            capabilities.minImageExtent.height,
+            std::min(capabilities.maxImageExtent.height, actual_extent.height)
+        );
+
+        return actual_extent;
     }
 
-    VkFormat SwapChain::findDepthFormat() {
+    VkFormat SwapChain::find_depth_format() const {
         return device_.find_supported_format(
             {
                 VK_FORMAT_D32_SFLOAT,

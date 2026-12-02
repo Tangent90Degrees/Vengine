@@ -140,7 +140,7 @@ namespace Vengine {
 
     void Application::draw_frame() {
         uint32_t img_index;
-        auto     res = swap_chain_.acquireNextImage(&img_index);
+        auto     res = swap_chain_.acquire_next_image(&img_index);
         if (res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR) {
             throw std::runtime_error("Failed to acquire framebuffer image");
         }

@@ -38,29 +38,29 @@ namespace Vengine {
                    static_cast<float>(swap_chain_extent_.height);
         }
 
-        VkFormat findDepthFormat();
+        [[nodiscard]] VkFormat find_depth_format() const;
 
-        VkResult acquireNextImage(uint32_t *imageIndex);
-        VkResult submitCommandBuffers(const VkCommandBuffer *buffers, uint32_t *imageIndex);
+        VkResult acquire_next_image(uint32_t *image_index) const;
+        VkResult submitCommandBuffers(const VkCommandBuffer *buffers, const uint32_t *image_index);
 
     private:
         void create_swap_chain();
         void createImageViews();
         void createDepthResources();
-        void createRenderPass();
+        void create_render_pass();
         void createFramebuffers();
-        void createSyncObjects();
+        void create_sync_objects();
 
         // Helper functions
         static VkSurfaceFormatKHR choose_swap_surface_format(
             const std::vector<VkSurfaceFormatKHR> &available_formats
         );
 
-        VkPresentModeKHR choose_swap_present_mode(
+        static VkPresentModeKHR choose_swap_present_mode(
             const std::vector<VkPresentModeKHR> &available_present_modes
         );
 
-        VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR &capabilities);
+        [[nodiscard]] VkExtent2D choose_swap_extent(const VkSurfaceCapabilitiesKHR &capabilities) const;
 
         VkFormat   swap_chain_image_format_;
         VkExtent2D swap_chain_extent_;
