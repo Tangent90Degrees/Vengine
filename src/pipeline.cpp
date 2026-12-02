@@ -10,18 +10,15 @@
 #include "model.h"
 
 namespace Vengine {
-    PipelineConfig::PipelineConfig(const uint32_t width, const uint32_t height) :
-        viewport {
-            .x        = 0.0F,
-            .y        = 0.0F,
-            .width    = static_cast<float>(width),
-            .height   = static_cast<float>(height),
-            .minDepth = 0.0F,
-            .maxDepth = 1.0F
-        },
-        scissor {
-            .offset { .x = 0, .y = 0 },
-            .extent { .width = width, .height = height }
+    PipelineConfig::PipelineConfig() :
+        viewport_info {
+            .sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+            .pNext         = nullptr,
+            .flags         = 0,
+            .viewportCount = 1,
+            .pViewports    = nullptr,
+            .scissorCount  = 1,
+            .pScissors     = nullptr
         },
         input_assembly_info {
             .sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
@@ -92,6 +89,17 @@ namespace Vengine {
             .back                  = {},
             .minDepthBounds        = 0.0F,
             .maxDepthBounds        = 0.0F
+        },
+        dynamic_state_enables {
+            VK_DYNAMIC_STATE_VIEWPORT,
+            VK_DYNAMIC_STATE_SCISSOR,
+        },
+        dynamic_state_info {
+            .sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+            .pNext             = nullptr,
+            .flags             = 0,
+            .dynamicStateCount = static_cast<uint32_t>(dynamic_state_enables.size()),
+            .pDynamicStates    = dynamic_state_enables.data(),
         } {
     }
 
@@ -145,16 +153,6 @@ namespace Vengine {
             .pVertexAttributeDescriptions    = attribute_descriptions.data()
         };
 
-        VkPipelineViewportStateCreateInfo viewport_info {
-            .sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
-            .pNext         = nullptr,
-            .flags         = 0,
-            .viewportCount = 1,
-            .pViewports    = &config.viewport,
-            .scissorCount  = 1,
-            .pScissors     = &config.scissor
-        };
-
         const VkGraphicsPipelineCreateInfo pipeline_info {
             .sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
             .pNext               = nullptr,
@@ -164,12 +162,12 @@ namespace Vengine {
             .pVertexInputState   = &vertex_input_info,
             .pInputAssemblyState = &config.input_assembly_info,
             .pTessellationState  = nullptr,
-            .pViewportState      = &viewport_info,
+            .pViewportState      = &config.viewport_info,
             .pRasterizationState = &config.rasterization_info,
             .pMultisampleState   = &config.multisample_info,
             .pDepthStencilState  = &config.depth_stencil_info,
             .pColorBlendState    = &config.color_blend_info,
-            .pDynamicState       = nullptr,
+            .pDynamicState       = &config.dynamic_state_info,
             .layout              = config.pipeline_layout,
             .renderPass          = config.render_pass,
             .subpass             = config.subpass,

@@ -49,7 +49,10 @@ namespace Vengine {
 
 
     void Application::create_pipeline() {
-        PipelineConfig pipeline_config { swap_chain_->width(), swap_chain_->height() };
+        assert(swap_chain_ != nullptr && "Cannot create pipeline before swap chain");
+        assert(pipeline_layout_ != nullptr && "Cannot create pipeline before pipeline layout");
+
+        PipelineConfig pipeline_config;
         pipeline_config.pipeline_layout = pipeline_layout_;
         pipeline_config.render_pass     = swap_chain_->render_pass();
 
@@ -80,6 +83,16 @@ namespace Vengine {
         ) {
             throw std::runtime_error("Failed to allocate command buffers");
         }
+    }
+
+    void Application::free_command_buffers() {
+        vkFreeCommandBuffers(
+            device_.device(),
+            device_.command_pool(),
+            static_cast<uint32_t>(command_buffers_.size()),
+            command_buffers_.data()
+        );
+        command_buffers_.clear();
     }
 
 
@@ -135,21 +148,20 @@ namespace Vengine {
             extent = window_.extent();
             glfwWaitEvents();
         }
-
         vkDeviceWaitIdle(device_.device());
-        swap_chain_ = std::make_unique<SwapChain>(device_, extent);
-        create_pipeline();
 
-        if (!command_buffers_.empty()) {
-            vkFreeCommandBuffers(
-                device_.device(),
-                device_.command_pool(),
-                static_cast<uint32_t>(command_buffers_.size()),
-                command_buffers_.data()
-            );
-            command_buffers_.clear();
+        if (swap_chain_ == nullptr) {
+            swap_chain_ = std::make_unique<SwapChain>(device_, extent);
+        } else {
+            swap_chain_ = std::make_unique<SwapChain>(device_, extent, std::move(swap_chain_));
+            if (swap_chain_->image_count() != command_buffers_.size()) {
+                free_command_buffers();
+                create_command_buffers();
+            }
         }
-        create_command_buffers();
+
+        // If render pass compatible do nothing else
+        create_pipeline();
     }
 
 
@@ -184,6 +196,21 @@ namespace Vengine {
         vkCmdBeginRenderPass(
             command_buffers_[img_index], &render_pass_begin_info, VK_SUBPASS_CONTENTS_INLINE
         );
+
+        const VkViewport viewport {
+            .x        = 0.0F,
+            .y        = 0.0F,
+            .width    = static_cast<float>(swap_chain_->swap_chain_extent().width),
+            .height   = static_cast<float>(swap_chain_->swap_chain_extent().height),
+            .minDepth = 0.0F,
+            .maxDepth = 1.0F
+        };
+        const VkRect2D scissor {
+            .offset { .x = 0, .y = 0 },
+            .extent = swap_chain_->swap_chain_extent()
+        };
+        vkCmdSetViewport(command_buffers_[img_index], 0, 1, &viewport);
+        vkCmdSetScissor(command_buffers_[img_index], 0, 1, &scissor);
 
         pipeline_->bind(command_buffers_[img_index]);
         model_->bind(command_buffers_[img_index]);

@@ -7,15 +7,26 @@
 #include <stdexcept>
 
 namespace Vengine {
-    SwapChain::SwapChain(Device &deviceRef, const VkExtent2D extent)
-        : device_(deviceRef), window_extent_(extent) {
-        create_swap_chain();
-        create_image_views();
-        create_render_pass();
-        create_depth_resources();
-        create_framebuffers();
-        create_sync_objects();
+    SwapChain::SwapChain(Device &device_ref, const VkExtent2D extent)
+        : device_(device_ref), window_extent_(extent) {
+        init();
     }
+
+
+    SwapChain::SwapChain(
+        Device &                          device_ref,
+        const VkExtent2D                  extent,
+        const std::shared_ptr<SwapChain> &previous
+    )
+        : device_(device_ref),
+          window_extent_(extent),
+          old_swap_chain_(previous) {
+        init();
+
+        // Clean up old swap chain since it is no longer needed
+        old_swap_chain_ = nullptr;
+    }
+
 
     SwapChain::~SwapChain() {
         for (const auto image_view : swap_chain_image_views_) {
@@ -142,6 +153,17 @@ namespace Vengine {
         return result;
     }
 
+
+    void SwapChain::init() {
+        create_swap_chain();
+        create_image_views();
+        create_render_pass();
+        create_depth_resources();
+        create_framebuffers();
+        create_sync_objects();
+    }
+
+
     void SwapChain::create_swap_chain() {
         auto [
             capabilities,
@@ -182,7 +204,7 @@ namespace Vengine {
             .compositeAlpha        = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
             .presentMode           = present_mode,
             .clipped               = VK_TRUE,
-            .oldSwapchain          = VK_NULL_HANDLE
+            .oldSwapchain          = old_swap_chain_ ? old_swap_chain_->swap_chain_ : VK_NULL_HANDLE
         };
 
         if (indices.graphics_family != indices.present_family) {

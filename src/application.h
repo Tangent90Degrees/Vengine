@@ -40,8 +40,8 @@ namespace Vengine {
 
         void create_pipeline();
         void create_command_buffers();
+        void free_command_buffers();
         void load_model();
-
         void draw_frame();
         void recreate_swap_chain();
         void record_command_buffers(size_t img_index) const;

@@ -9,7 +9,8 @@ namespace Vengine {
     public:
         static constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
-        SwapChain(Device &deviceRef, VkExtent2D windowExtent);
+        SwapChain(Device &device_ref, VkExtent2D extent);
+        SwapChain(Device &device_ref, VkExtent2D extent, const std::shared_ptr<SwapChain> &previous);
         ~SwapChain();
 
         SwapChain(const SwapChain &)            = delete;
@@ -44,6 +45,7 @@ namespace Vengine {
         VkResult submit_command_buffers(const VkCommandBuffer *buffers, const uint32_t *image_index);
 
     private:
+        void init();
         void create_swap_chain();
         void create_image_views();
         void create_depth_resources();
@@ -73,9 +75,10 @@ namespace Vengine {
         std::vector<VkImage>        swap_chain_images_;
         std::vector<VkImageView>    swap_chain_image_views_;
 
-        Device &       device_;
-        VkExtent2D     window_extent_;
-        VkSwapchainKHR swap_chain_ = VK_NULL_HANDLE;
+        Device &                   device_;
+        VkExtent2D                 window_extent_;
+        VkSwapchainKHR             swap_chain_ = VK_NULL_HANDLE;
+        std::shared_ptr<SwapChain> old_swap_chain_;
 
         std::vector<VkSemaphore> image_available_semaphores_;
         std::vector<VkSemaphore> render_finished_semaphores_;
