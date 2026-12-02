@@ -10,8 +10,8 @@
 #include <stdexcept>
 
 namespace Vengine {
-    SwapChain::SwapChain(Device &deviceRef, VkExtent2D extent)
-        : device { deviceRef }, windowExtent { extent } {
+    SwapChain::SwapChain(Device &deviceRef, const VkExtent2D extent)
+        : device_(deviceRef), window_extent_(extent) {
         create_swap_chain();
         createImageViews();
         createRenderPass();
@@ -22,46 +22,46 @@ namespace Vengine {
 
     SwapChain::~SwapChain() {
         for (auto imageView : swap_chain_image_views_) {
-            vkDestroyImageView(device.device(), imageView, nullptr);
+            vkDestroyImageView(device_.device(), imageView, nullptr);
         }
         swap_chain_image_views_.clear();
 
-        if (swapChain != nullptr) {
-            vkDestroySwapchainKHR(device.device(), swapChain, nullptr);
-            swapChain = nullptr;
+        if (swap_chain_ != nullptr) {
+            vkDestroySwapchainKHR(device_.device(), swap_chain_, nullptr);
+            swap_chain_ = nullptr;
         }
 
-        for (int i = 0; i < depthImages.size(); i++) {
-            vkDestroyImageView(device.device(), depthImageViews[i], nullptr);
-            vkDestroyImage(device.device(), depthImages[i], nullptr);
-            vkFreeMemory(device.device(), depthImageMemorys[i], nullptr);
+        for (int i = 0; i < depth_images_.size(); i++) {
+            vkDestroyImageView(device_.device(), depth_image_views_[i], nullptr);
+            vkDestroyImage(device_.device(), depth_images_[i], nullptr);
+            vkFreeMemory(device_.device(), depth_image_memories_[i], nullptr);
         }
 
         for (auto framebuffer : swap_chain_framebuffers_) {
-            vkDestroyFramebuffer(device.device(), framebuffer, nullptr);
+            vkDestroyFramebuffer(device_.device(), framebuffer, nullptr);
         }
 
-        vkDestroyRenderPass(device.device(), render_pass_, nullptr);
+        vkDestroyRenderPass(device_.device(), render_pass_, nullptr);
 
         // cleanup synchronization objects
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            vkDestroySemaphore(device.device(), renderFinishedSemaphores[i], nullptr);
-            vkDestroySemaphore(device.device(), imageAvailableSemaphores[i], nullptr);
-            vkDestroyFence(device.device(), inFlightFences[i], nullptr);
+            vkDestroySemaphore(device_.device(), renderFinishedSemaphores[i], nullptr);
+            vkDestroySemaphore(device_.device(), imageAvailableSemaphores[i], nullptr);
+            vkDestroyFence(device_.device(), inFlightFences[i], nullptr);
         }
     }
 
     VkResult SwapChain::acquireNextImage(uint32_t *imageIndex) {
         vkWaitForFences(
-            device.device(),
+            device_.device(),
             1,
             &inFlightFences[currentFrame],
             VK_TRUE,
             std::numeric_limits<uint64_t>::max());
 
         VkResult result = vkAcquireNextImageKHR(
-            device.device(),
-            swapChain,
+            device_.device(),
+            swap_chain_,
             std::numeric_limits<uint64_t>::max(),
             imageAvailableSemaphores[currentFrame], // must be a not signaled semaphore
             VK_NULL_HANDLE,
@@ -73,7 +73,7 @@ namespace Vengine {
     VkResult SwapChain::submitCommandBuffers(
         const VkCommandBuffer *buffers, uint32_t *imageIndex) {
         if (imagesInFlight[*imageIndex] != VK_NULL_HANDLE) {
-            vkWaitForFences(device.device(), 1, &imagesInFlight[*imageIndex], VK_TRUE, UINT64_MAX);
+            vkWaitForFences(device_.device(), 1, &imagesInFlight[*imageIndex], VK_TRUE, UINT64_MAX);
         }
         imagesInFlight[*imageIndex] = inFlightFences[currentFrame];
 
@@ -93,10 +93,10 @@ namespace Vengine {
         submitInfo.signalSemaphoreCount = 1;
         submitInfo.pSignalSemaphores    = signalSemaphores;
 
-        vkResetFences(device.device(), 1, &inFlightFences[currentFrame]);
+        vkResetFences(device_.device(), 1, &inFlightFences[currentFrame]);
         if (
             vkQueueSubmit(
-                device.graphics_queue(), 1, &submitInfo, inFlightFences[currentFrame]
+                device_.graphics_queue(), 1, &submitInfo, inFlightFences[currentFrame]
             ) != VK_SUCCESS
         ) {
             throw std::runtime_error("failed to submit draw command buffer!");
@@ -108,13 +108,13 @@ namespace Vengine {
         presentInfo.waitSemaphoreCount = 1;
         presentInfo.pWaitSemaphores    = signalSemaphores;
 
-        VkSwapchainKHR swapChains[] = { swapChain };
+        VkSwapchainKHR swapChains[] = { swap_chain_ };
         presentInfo.swapchainCount  = 1;
         presentInfo.pSwapchains     = swapChains;
 
         presentInfo.pImageIndices = imageIndex;
 
-        auto result = vkQueuePresentKHR(device.present_queue(), &presentInfo);
+        auto result = vkQueuePresentKHR(device_.present_queue(), &presentInfo);
 
         currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 
@@ -122,9 +122,9 @@ namespace Vengine {
     }
 
     void SwapChain::create_swap_chain() {
-        SwapChainSupportDetails swapChainSupport = device.swap_chain_support();
+        SwapChainSupportDetails swapChainSupport = device_.swap_chain_support();
 
-        VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
+        VkSurfaceFormatKHR surfaceFormat = choose_swap_surface_format(swapChainSupport.formats);
         VkPresentModeKHR   presentMode   = choose_swap_present_mode(swapChainSupport.present_modes);
         VkExtent2D         extent        = chooseSwapExtent(swapChainSupport.capabilities);
 
@@ -136,7 +136,7 @@ namespace Vengine {
 
         VkSwapchainCreateInfoKHR createInfo = {};
         createInfo.sType                    = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-        createInfo.surface                  = device.surface();
+        createInfo.surface                  = device_.surface();
 
         createInfo.minImageCount    = imageCount;
         createInfo.imageFormat      = surfaceFormat.format;
@@ -145,7 +145,7 @@ namespace Vengine {
         createInfo.imageArrayLayers = 1;
         createInfo.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 
-        QueueFamilyIndices indices              = device.find_physical_queue_families();
+        QueueFamilyIndices indices              = device_.find_physical_queue_families();
         uint32_t           queueFamilyIndices[] = { indices.graphics_family, indices.present_family };
 
         if (indices.graphics_family != indices.present_family) {
@@ -166,7 +166,7 @@ namespace Vengine {
 
         createInfo.oldSwapchain = VK_NULL_HANDLE;
 
-        if (vkCreateSwapchainKHR(device.device(), &createInfo, nullptr, &swapChain) != VK_SUCCESS) {
+        if (vkCreateSwapchainKHR(device_.device(), &createInfo, nullptr, &swap_chain_) != VK_SUCCESS) {
             throw std::runtime_error("failed to create swap chain!");
         }
 
@@ -174,29 +174,29 @@ namespace Vengine {
         // allowed to create a swap chain with more. That's why we'll first query the final number of
         // images with vkGetSwapchainImagesKHR, then resize the container and finally call it again to
         // retrieve the handles.
-        vkGetSwapchainImagesKHR(device.device(), swapChain, &imageCount, nullptr);
-        swapChainImages.resize(imageCount);
-        vkGetSwapchainImagesKHR(device.device(), swapChain, &imageCount, swapChainImages.data());
+        vkGetSwapchainImagesKHR(device_.device(), swap_chain_, &imageCount, nullptr);
+        swap_chain_images_.resize(imageCount);
+        vkGetSwapchainImagesKHR(device_.device(), swap_chain_, &imageCount, swap_chain_images_.data());
 
-        swapChainImageFormat = surfaceFormat.format;
-        swapChainExtent      = extent;
+        swap_chain_image_format_ = surfaceFormat.format;
+        swap_chain_extent_      = extent;
     }
 
     void SwapChain::createImageViews() {
-        swap_chain_image_views_.resize(swapChainImages.size());
-        for (size_t i = 0; i < swapChainImages.size(); i++) {
+        swap_chain_image_views_.resize(swap_chain_images_.size());
+        for (size_t i = 0; i < swap_chain_images_.size(); i++) {
             VkImageViewCreateInfo viewInfo {};
             viewInfo.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-            viewInfo.image                           = swapChainImages[i];
+            viewInfo.image                           = swap_chain_images_[i];
             viewInfo.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
-            viewInfo.format                          = swapChainImageFormat;
+            viewInfo.format                          = swap_chain_image_format_;
             viewInfo.subresourceRange.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
             viewInfo.subresourceRange.baseMipLevel   = 0;
             viewInfo.subresourceRange.levelCount     = 1;
             viewInfo.subresourceRange.baseArrayLayer = 0;
             viewInfo.subresourceRange.layerCount     = 1;
 
-            if (vkCreateImageView(device.device(), &viewInfo, nullptr, &swap_chain_image_views_[i]) !=
+            if (vkCreateImageView(device_.device(), &viewInfo, nullptr, &swap_chain_image_views_[i]) !=
                 VK_SUCCESS) {
                 throw std::runtime_error("failed to create texture image view!");
             }
@@ -259,7 +259,7 @@ namespace Vengine {
         renderPassInfo.dependencyCount                        = 1;
         renderPassInfo.pDependencies                          = &dependency;
 
-        if (vkCreateRenderPass(device.device(), &renderPassInfo, nullptr, &render_pass_) != VK_SUCCESS) {
+        if (vkCreateRenderPass(device_.device(), &renderPassInfo, nullptr, &render_pass_) != VK_SUCCESS) {
             throw std::runtime_error("failed to create render pass!");
         }
     }
@@ -267,7 +267,7 @@ namespace Vengine {
     void SwapChain::createFramebuffers() {
         swap_chain_framebuffers_.resize(imageCount());
         for (size_t i = 0; i < imageCount(); i++) {
-            std::array<VkImageView, 2> attachments = { swap_chain_image_views_[i], depthImageViews[i] };
+            std::array<VkImageView, 2> attachments = { swap_chain_image_views_[i], depth_image_views_[i] };
 
             VkExtent2D              swapChainExtent = getSwapChainExtent();
             VkFramebufferCreateInfo framebufferInfo = {};
@@ -280,7 +280,7 @@ namespace Vengine {
             framebufferInfo.layers                  = 1;
 
             if (vkCreateFramebuffer(
-                    device.device(),
+                    device_.device(),
                     &framebufferInfo,
                     nullptr,
                     &swap_chain_framebuffers_[i]) != VK_SUCCESS) {
@@ -293,11 +293,11 @@ namespace Vengine {
         VkFormat   depthFormat     = findDepthFormat();
         VkExtent2D swapChainExtent = getSwapChainExtent();
 
-        depthImages.resize(imageCount());
-        depthImageMemorys.resize(imageCount());
-        depthImageViews.resize(imageCount());
+        depth_images_.resize(imageCount());
+        depth_image_memories_.resize(imageCount());
+        depth_image_views_.resize(imageCount());
 
-        for (int i = 0; i < depthImages.size(); i++) {
+        for (int i = 0; i < depth_images_.size(); i++) {
             VkImageCreateInfo imageInfo {};
             imageInfo.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
             imageInfo.imageType     = VK_IMAGE_TYPE_2D;
@@ -314,16 +314,16 @@ namespace Vengine {
             imageInfo.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
             imageInfo.flags         = 0;
 
-            device.create_image_with_info(
+            device_.create_image_with_info(
                 imageInfo,
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                depthImages[i],
-                depthImageMemorys[i]
+                depth_images_[i],
+                depth_image_memories_[i]
             );
 
             VkImageViewCreateInfo viewInfo {};
             viewInfo.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-            viewInfo.image                           = depthImages[i];
+            viewInfo.image                           = depth_images_[i];
             viewInfo.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
             viewInfo.format                          = depthFormat;
             viewInfo.subresourceRange.aspectMask     = VK_IMAGE_ASPECT_DEPTH_BIT;
@@ -332,7 +332,7 @@ namespace Vengine {
             viewInfo.subresourceRange.baseArrayLayer = 0;
             viewInfo.subresourceRange.layerCount     = 1;
 
-            if (vkCreateImageView(device.device(), &viewInfo, nullptr, &depthImageViews[i]) != VK_SUCCESS) {
+            if (vkCreateImageView(device_.device(), &viewInfo, nullptr, &depth_image_views_[i]) != VK_SUCCESS) {
                 throw std::runtime_error("failed to create texture image view!");
             }
         }
@@ -352,26 +352,28 @@ namespace Vengine {
         fenceInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
 
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            if (vkCreateSemaphore(device.device(), &semaphoreInfo, nullptr, &imageAvailableSemaphores[i]) !=
+            if (vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &imageAvailableSemaphores[i]) !=
                 VK_SUCCESS ||
-                vkCreateSemaphore(device.device(), &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) !=
+                vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) !=
                 VK_SUCCESS ||
-                vkCreateFence(device.device(), &fenceInfo, nullptr, &inFlightFences[i]) != VK_SUCCESS) {
+                vkCreateFence(device_.device(), &fenceInfo, nullptr, &inFlightFences[i]) != VK_SUCCESS) {
                 throw std::runtime_error("failed to create synchronization objects for a frame!");
             }
         }
     }
 
-    VkSurfaceFormatKHR SwapChain::chooseSwapSurfaceFormat(
-        const std::vector<VkSurfaceFormatKHR> &availableFormats) {
-        for (const auto &availableFormat : availableFormats) {
-            if (availableFormat.format == VK_FORMAT_B8G8R8A8_UNORM &&
-                availableFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
-                return availableFormat;
+    VkSurfaceFormatKHR SwapChain::choose_swap_surface_format(
+        const std::vector<VkSurfaceFormatKHR> &available_formats
+    ) {
+        for (const auto &available_format : available_formats) {
+            if (
+                available_format.format == VK_FORMAT_B8G8R8A8_UNORM &&
+                available_format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
+            ) {
+                return available_format;
             }
         }
-
-        return availableFormats[0];
+        return available_formats[0];
     }
 
     VkPresentModeKHR SwapChain::choose_swap_present_mode(
@@ -399,7 +401,7 @@ namespace Vengine {
         if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
             return capabilities.currentExtent;
         } else {
-            VkExtent2D actualExtent = windowExtent;
+            VkExtent2D actualExtent = window_extent_;
             actualExtent.width      = std::max(
                 capabilities.minImageExtent.width,
                 std::min(capabilities.maxImageExtent.width, actualExtent.width));
@@ -412,7 +414,7 @@ namespace Vengine {
     }
 
     VkFormat SwapChain::findDepthFormat() {
-        return device.find_supported_format(
+        return device_.find_supported_format(
             {
                 VK_FORMAT_D32_SFLOAT,
                 VK_FORMAT_D32_SFLOAT_S8_UINT,

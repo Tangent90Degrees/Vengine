@@ -27,14 +27,14 @@ namespace Vengine {
             return swap_chain_image_views_[index];
         }
 
-        size_t      imageCount() { return swapChainImages.size(); }
-        VkFormat    getSwapChainImageFormat() { return swapChainImageFormat; }
-        VkExtent2D  getSwapChainExtent() { return swapChainExtent; }
-        uint32_t    width() { return swapChainExtent.width; }
-        uint32_t    height() { return swapChainExtent.height; }
+        size_t     imageCount() { return swap_chain_images_.size(); }
+        VkFormat   getSwapChainImageFormat() { return swap_chain_image_format_; }
+        VkExtent2D getSwapChainExtent() { return swap_chain_extent_; }
+        uint32_t   width() { return swap_chain_extent_.width; }
+        uint32_t   height() { return swap_chain_extent_.height; }
 
         float extentAspectRatio() {
-            return static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height);
+            return static_cast<float>(swap_chain_extent_.width) / static_cast<float>(swap_chain_extent_.height);
         }
 
         VkFormat findDepthFormat();
@@ -51,8 +51,8 @@ namespace Vengine {
         void createSyncObjects();
 
         // Helper functions
-        VkSurfaceFormatKHR chooseSwapSurfaceFormat(
-            const std::vector<VkSurfaceFormatKHR> &availableFormats
+        static VkSurfaceFormatKHR choose_swap_surface_format(
+            const std::vector<VkSurfaceFormatKHR> &available_formats
         );
 
         VkPresentModeKHR choose_swap_present_mode(
@@ -61,22 +61,22 @@ namespace Vengine {
 
         VkExtent2D chooseSwapExtent(const VkSurfaceCapabilitiesKHR &capabilities);
 
-        VkFormat   swapChainImageFormat;
-        VkExtent2D swapChainExtent;
+        VkFormat   swap_chain_image_format_;
+        VkExtent2D swap_chain_extent_;
 
         std::vector<VkFramebuffer> swap_chain_framebuffers_;
         VkRenderPass               render_pass_;
 
-        std::vector<VkImage>        depthImages;
-        std::vector<VkDeviceMemory> depthImageMemorys;
-        std::vector<VkImageView>    depthImageViews;
-        std::vector<VkImage>        swapChainImages;
+        std::vector<VkImage>        depth_images_;
+        std::vector<VkDeviceMemory> depth_image_memories_;
+        std::vector<VkImageView>    depth_image_views_;
+        std::vector<VkImage>        swap_chain_images_;
         std::vector<VkImageView>    swap_chain_image_views_;
 
-        Device &   device;
-        VkExtent2D windowExtent;
+        Device &   device_;
+        VkExtent2D window_extent_;
 
-        VkSwapchainKHR swapChain;
+        VkSwapchainKHR swap_chain_ = VK_NULL_HANDLE;
 
         std::vector<VkSemaphore> imageAvailableSemaphores;
         std::vector<VkSemaphore> renderFinishedSemaphores;

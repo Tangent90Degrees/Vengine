@@ -121,9 +121,18 @@ namespace Vengine {
 
     void Application::load_model() {
         std::vector<Model::Vertex> vertices {
-            { { 0.0F, -0.5F } },
-            { { 0.5F, 0.5F } },
-            { { -0.5F, 0.5F } }
+            {
+                .position { 0.0F, -0.5F },
+                .color { 1.0F, 0.0F, 0.0F }
+            },
+            {
+                .position = { 0.5F, 0.5F },
+                .color { 0.0F, 1.0F, 0.0F }
+            },
+            {
+                .position = { -0.5F, 0.5F },
+                .color { 0.0F, 0.0F, 1.0F }
+            }
         };
         model_ = std::make_unique<Model>(device_, vertices);
     }

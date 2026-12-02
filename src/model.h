@@ -17,6 +17,7 @@ namespace Vengine {
     public:
         struct Vertex {
             glm::vec2 position;
+            glm::vec3 color;
 
             static std::vector<VkVertexInputBindingDescription>   binding_descriptions();
             static std::vector<VkVertexInputAttributeDescription> attribute_descriptions();

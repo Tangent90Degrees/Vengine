@@ -17,7 +17,7 @@
 namespace Vengine {
     class Application {
     public:
-        static constexpr int WIDTH  = 1280;
+        static constexpr int WIDTH  = 1080;
         static constexpr int HEIGHT = 720;
 
         Application();
