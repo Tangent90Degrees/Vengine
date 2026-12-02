@@ -27,14 +27,15 @@ namespace Vengine {
             return swap_chain_image_views_[index];
         }
 
-        size_t     imageCount() { return swap_chain_images_.size(); }
-        VkFormat   getSwapChainImageFormat() { return swap_chain_image_format_; }
-        VkExtent2D getSwapChainExtent() { return swap_chain_extent_; }
-        uint32_t   width() { return swap_chain_extent_.width; }
-        uint32_t   height() { return swap_chain_extent_.height; }
+        [[nodiscard]] size_t     image_count() const { return swap_chain_images_.size(); }
+        [[nodiscard]] VkFormat   swap_chain_image_format() const { return swap_chain_image_format_; }
+        [[nodiscard]] VkExtent2D swap_chain_extent() const { return swap_chain_extent_; }
+        [[nodiscard]] uint32_t   width() const { return swap_chain_extent_.width; }
+        [[nodiscard]] uint32_t   height() const { return swap_chain_extent_.height; }
 
-        float extentAspectRatio() {
-            return static_cast<float>(swap_chain_extent_.width) / static_cast<float>(swap_chain_extent_.height);
+        [[nodiscard]] float extent_aspect_ratio() const {
+            return static_cast<float>(swap_chain_extent_.width) /
+                   static_cast<float>(swap_chain_extent_.height);
         }
 
         VkFormat findDepthFormat();
@@ -78,10 +79,10 @@ namespace Vengine {
 
         VkSwapchainKHR swap_chain_ = VK_NULL_HANDLE;
 
-        std::vector<VkSemaphore> imageAvailableSemaphores;
-        std::vector<VkSemaphore> renderFinishedSemaphores;
-        std::vector<VkFence>     inFlightFences;
-        std::vector<VkFence>     imagesInFlight;
-        size_t                   currentFrame = 0;
+        std::vector<VkSemaphore> image_available_semaphores_;
+        std::vector<VkSemaphore> render_finished_semaphores_;
+        std::vector<VkFence>     in_flight_fences_;
+        std::vector<VkFence>     images_in_flight_;
+        size_t                   current_frame_ = 0;
     };
 } // namespace Vengine

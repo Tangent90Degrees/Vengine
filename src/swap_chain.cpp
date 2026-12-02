@@ -45,9 +45,9 @@ namespace Vengine {
 
         // cleanup synchronization objects
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            vkDestroySemaphore(device_.device(), renderFinishedSemaphores[i], nullptr);
-            vkDestroySemaphore(device_.device(), imageAvailableSemaphores[i], nullptr);
-            vkDestroyFence(device_.device(), inFlightFences[i], nullptr);
+            vkDestroySemaphore(device_.device(), render_finished_semaphores_[i], nullptr);
+            vkDestroySemaphore(device_.device(), image_available_semaphores_[i], nullptr);
+            vkDestroyFence(device_.device(), in_flight_fences_[i], nullptr);
         }
     }
 
@@ -55,7 +55,7 @@ namespace Vengine {
         vkWaitForFences(
             device_.device(),
             1,
-            &inFlightFences[currentFrame],
+            &in_flight_fences_[current_frame_],
             VK_TRUE,
             std::numeric_limits<uint64_t>::max());
 
@@ -63,7 +63,7 @@ namespace Vengine {
             device_.device(),
             swap_chain_,
             std::numeric_limits<uint64_t>::max(),
-            imageAvailableSemaphores[currentFrame], // must be a not signaled semaphore
+            image_available_semaphores_[current_frame_], // must be a not signaled semaphore
             VK_NULL_HANDLE,
             imageIndex);
 
@@ -72,15 +72,15 @@ namespace Vengine {
 
     VkResult SwapChain::submitCommandBuffers(
         const VkCommandBuffer *buffers, uint32_t *imageIndex) {
-        if (imagesInFlight[*imageIndex] != VK_NULL_HANDLE) {
-            vkWaitForFences(device_.device(), 1, &imagesInFlight[*imageIndex], VK_TRUE, UINT64_MAX);
+        if (images_in_flight_[*imageIndex] != VK_NULL_HANDLE) {
+            vkWaitForFences(device_.device(), 1, &images_in_flight_[*imageIndex], VK_TRUE, UINT64_MAX);
         }
-        imagesInFlight[*imageIndex] = inFlightFences[currentFrame];
+        images_in_flight_[*imageIndex] = in_flight_fences_[current_frame_];
 
         VkSubmitInfo submitInfo = {};
         submitInfo.sType        = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
-        VkSemaphore          waitSemaphores[] = { imageAvailableSemaphores[currentFrame] };
+        VkSemaphore          waitSemaphores[] = { image_available_semaphores_[current_frame_] };
         VkPipelineStageFlags waitStages[]     = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
         submitInfo.waitSemaphoreCount         = 1;
         submitInfo.pWaitSemaphores            = waitSemaphores;
@@ -89,14 +89,14 @@ namespace Vengine {
         submitInfo.commandBufferCount = 1;
         submitInfo.pCommandBuffers    = buffers;
 
-        VkSemaphore signalSemaphores[]  = { renderFinishedSemaphores[currentFrame] };
+        VkSemaphore signalSemaphores[]  = { render_finished_semaphores_[current_frame_] };
         submitInfo.signalSemaphoreCount = 1;
         submitInfo.pSignalSemaphores    = signalSemaphores;
 
-        vkResetFences(device_.device(), 1, &inFlightFences[currentFrame]);
+        vkResetFences(device_.device(), 1, &in_flight_fences_[current_frame_]);
         if (
             vkQueueSubmit(
-                device_.graphics_queue(), 1, &submitInfo, inFlightFences[currentFrame]
+                device_.graphics_queue(), 1, &submitInfo, in_flight_fences_[current_frame_]
             ) != VK_SUCCESS
         ) {
             throw std::runtime_error("failed to submit draw command buffer!");
@@ -116,7 +116,7 @@ namespace Vengine {
 
         auto result = vkQueuePresentKHR(device_.present_queue(), &presentInfo);
 
-        currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+        current_frame_ = (current_frame_ + 1) % MAX_FRAMES_IN_FLIGHT;
 
         return result;
     }
@@ -219,7 +219,7 @@ namespace Vengine {
         depthAttachmentRef.layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
         VkAttachmentDescription colorAttachment = {};
-        colorAttachment.format                  = getSwapChainImageFormat();
+        colorAttachment.format                  = swap_chain_image_format();
         colorAttachment.samples                 = VK_SAMPLE_COUNT_1_BIT;
         colorAttachment.loadOp                  = VK_ATTACHMENT_LOAD_OP_CLEAR;
         colorAttachment.storeOp                 = VK_ATTACHMENT_STORE_OP_STORE;
@@ -265,11 +265,11 @@ namespace Vengine {
     }
 
     void SwapChain::createFramebuffers() {
-        swap_chain_framebuffers_.resize(imageCount());
-        for (size_t i = 0; i < imageCount(); i++) {
+        swap_chain_framebuffers_.resize(image_count());
+        for (size_t i = 0; i < image_count(); i++) {
             std::array<VkImageView, 2> attachments = { swap_chain_image_views_[i], depth_image_views_[i] };
 
-            VkExtent2D              swapChainExtent = getSwapChainExtent();
+            VkExtent2D              swapChainExtent = swap_chain_extent();
             VkFramebufferCreateInfo framebufferInfo = {};
             framebufferInfo.sType                   = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
             framebufferInfo.renderPass              = render_pass_;
@@ -291,11 +291,11 @@ namespace Vengine {
 
     void SwapChain::createDepthResources() {
         VkFormat   depthFormat     = findDepthFormat();
-        VkExtent2D swapChainExtent = getSwapChainExtent();
+        VkExtent2D swapChainExtent = swap_chain_extent();
 
-        depth_images_.resize(imageCount());
-        depth_image_memories_.resize(imageCount());
-        depth_image_views_.resize(imageCount());
+        depth_images_.resize(image_count());
+        depth_image_memories_.resize(image_count());
+        depth_image_views_.resize(image_count());
 
         for (int i = 0; i < depth_images_.size(); i++) {
             VkImageCreateInfo imageInfo {};
@@ -339,10 +339,10 @@ namespace Vengine {
     }
 
     void SwapChain::createSyncObjects() {
-        imageAvailableSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-        renderFinishedSemaphores.resize(MAX_FRAMES_IN_FLIGHT);
-        inFlightFences.resize(MAX_FRAMES_IN_FLIGHT);
-        imagesInFlight.resize(imageCount(), VK_NULL_HANDLE);
+        image_available_semaphores_.resize(MAX_FRAMES_IN_FLIGHT);
+        render_finished_semaphores_.resize(MAX_FRAMES_IN_FLIGHT);
+        in_flight_fences_.resize(MAX_FRAMES_IN_FLIGHT);
+        images_in_flight_.resize(image_count(), VK_NULL_HANDLE);
 
         VkSemaphoreCreateInfo semaphoreInfo = {};
         semaphoreInfo.sType                 = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -352,11 +352,11 @@ namespace Vengine {
         fenceInfo.flags             = VK_FENCE_CREATE_SIGNALED_BIT;
 
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            if (vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &imageAvailableSemaphores[i]) !=
+            if (vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &image_available_semaphores_[i]) !=
                 VK_SUCCESS ||
-                vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &renderFinishedSemaphores[i]) !=
+                vkCreateSemaphore(device_.device(), &semaphoreInfo, nullptr, &render_finished_semaphores_[i]) !=
                 VK_SUCCESS ||
-                vkCreateFence(device_.device(), &fenceInfo, nullptr, &inFlightFences[i]) != VK_SUCCESS) {
+                vkCreateFence(device_.device(), &fenceInfo, nullptr, &in_flight_fences_[i]) != VK_SUCCESS) {
                 throw std::runtime_error("failed to create synchronization objects for a frame!");
             }
         }

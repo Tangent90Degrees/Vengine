@@ -57,7 +57,7 @@ namespace Vengine {
     }
 
     void Application::create_command_buffers() {
-        command_buffers_.resize(swap_chain_.imageCount());
+        command_buffers_.resize(swap_chain_.image_count());
 
         const VkCommandBufferAllocateInfo alloc_info {
             .sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
@@ -97,7 +97,7 @@ namespace Vengine {
                 .framebuffer = swap_chain_.frame_buffer(i),
                 .renderArea {
                     .offset { .x = 0, .y = 0 },
-                    .extent = swap_chain_.getSwapChainExtent()
+                    .extent = swap_chain_.swap_chain_extent()
                 },
                 .clearValueCount = static_cast<uint32_t>(clear_values.size()),
                 .pClearValues    = clear_values.data()
