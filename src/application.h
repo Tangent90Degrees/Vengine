@@ -29,19 +29,22 @@ namespace Vengine {
         void run();
 
     private:
-        Window    window_ { WIDTH, HEIGHT, "Hello Vulkan" };
-        Device    device_ { window_ };
-        SwapChain swap_chain_ { device_, window_.extent() };
+        Window window_ { WIDTH, HEIGHT, "Hello Vulkan" };
+        Device device_ { window_ };
 
+        std::unique_ptr<SwapChain>   swap_chain_;
         VkPipelineLayout             pipeline_layout_ = VK_NULL_HANDLE;
         std::unique_ptr<Pipeline>    pipeline_;
         std::vector<VkCommandBuffer> command_buffers_;
         std::unique_ptr<Model>       model_;
 
+        void create_pipeline();
         void create_command_buffers();
         void load_model();
 
         void draw_frame();
+        void recreate_swap_chain();
+        void record_command_buffers(size_t img_index) const;
     };
 }
 

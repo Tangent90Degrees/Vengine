@@ -7,26 +7,14 @@
 
 namespace Vengine {
     static VKAPI_ATTR VkBool32 VKAPI_CALL debug_callback(
-        [[maybe_unused]] VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
-        [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT        messageType,
-        const VkDebugUtilsMessengerCallbackDataEXT *            pCallbackData,
-        [[maybe_unused]] void *                                 pUserData) {
-        std::cerr << "validation layer: " << pCallbackData->pMessage << std::endl;
+        [[maybe_unused]] VkDebugUtilsMessageSeverityFlagBitsEXT message_severity,
+        [[maybe_unused]] VkDebugUtilsMessageTypeFlagsEXT        message_type,
+        const VkDebugUtilsMessengerCallbackDataEXT *            callback_data,
+        [[maybe_unused]] void *                                 user_data
+    ) {
+        std::cerr << "validation layer: " << callback_data->pMessage << std::endl;
 
         return VK_FALSE;
-    }
-
-    static VkResult create_debug_utils_messenger_ext(
-        const VkInstance                          instance,
-        const VkDebugUtilsMessengerCreateInfoEXT *create_info,
-        const VkAllocationCallbacks *             allocator,
-        VkDebugUtilsMessengerEXT *                debug_messenger
-    ) {
-        const auto func = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
-            vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT")
-        );
-        if (func) return func(instance, create_info, allocator, debug_messenger);
-        return VK_ERROR_EXTENSION_NOT_PRESENT;
     }
 
     static void destroy_debug_utils_messenger_ext(

@@ -40,7 +40,7 @@ namespace Vengine {
 
         Device(const Device &)            = delete;
         Device(Device &&)                 = delete;
-        void    operator=(const Device &) = delete;
+        Device &operator=(const Device &) = delete;
         Device &operator=(Device &&)      = delete;
 
         [[nodiscard]] VkCommandPool command_pool() const { return command_pool_; }

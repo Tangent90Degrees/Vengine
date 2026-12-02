@@ -28,6 +28,7 @@ namespace Vengine {
         Window &operator=(const Window &) = delete;
 
         [[nodiscard]] bool should_close() const { return glfwWindowShouldClose(window_); }
+        [[nodiscard]] bool was_resized() const { return framebuffer_resized_; }
 
         [[nodiscard]] VkExtent2D extent() const {
             return {
@@ -37,12 +38,17 @@ namespace Vengine {
         }
 
         void create_window_surface(VkInstance instance, VkSurfaceKHR *surface) const;
+        void reset_window_resized_flag() { framebuffer_resized_ = false; }
 
     private:
+        static void framebuffer_resize_callback(GLFWwindow *window, int width, int height);
+
         GLFWwindow *window_;
         std::string title_;
-        const int   width_;
-        const int   height_;
+
+        int  width_;
+        int  height_;
+        bool framebuffer_resized_ = false;
     };
 }
 

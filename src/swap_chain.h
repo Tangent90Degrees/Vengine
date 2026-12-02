@@ -41,17 +41,16 @@ namespace Vengine {
         [[nodiscard]] VkFormat find_depth_format() const;
 
         VkResult acquire_next_image(uint32_t *image_index) const;
-        VkResult submitCommandBuffers(const VkCommandBuffer *buffers, const uint32_t *image_index);
+        VkResult submit_command_buffers(const VkCommandBuffer *buffers, const uint32_t *image_index);
 
     private:
         void create_swap_chain();
-        void createImageViews();
-        void createDepthResources();
+        void create_image_views();
+        void create_depth_resources();
         void create_render_pass();
-        void createFramebuffers();
+        void create_framebuffers();
         void create_sync_objects();
 
-        // Helper functions
         static VkSurfaceFormatKHR choose_swap_surface_format(
             const std::vector<VkSurfaceFormatKHR> &available_formats
         );
@@ -74,9 +73,8 @@ namespace Vengine {
         std::vector<VkImage>        swap_chain_images_;
         std::vector<VkImageView>    swap_chain_image_views_;
 
-        Device &   device_;
-        VkExtent2D window_extent_;
-
+        Device &       device_;
+        VkExtent2D     window_extent_;
         VkSwapchainKHR swap_chain_ = VK_NULL_HANDLE;
 
         std::vector<VkSemaphore> image_available_semaphores_;

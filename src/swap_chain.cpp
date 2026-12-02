@@ -10,10 +10,10 @@ namespace Vengine {
     SwapChain::SwapChain(Device &deviceRef, const VkExtent2D extent)
         : device_(deviceRef), window_extent_(extent) {
         create_swap_chain();
-        createImageViews();
+        create_image_views();
         create_render_pass();
-        createDepthResources();
-        createFramebuffers();
+        create_depth_resources();
+        create_framebuffers();
         create_sync_objects();
     }
 
@@ -71,7 +71,7 @@ namespace Vengine {
         return result;
     }
 
-    VkResult SwapChain::submitCommandBuffers(
+    VkResult SwapChain::submit_command_buffers(
         const VkCommandBuffer *buffers, const uint32_t *image_index
     ) {
         if (images_in_flight_[*image_index]) {
@@ -212,19 +212,25 @@ namespace Vengine {
         swap_chain_extent_       = extent;
     }
 
-    void SwapChain::createImageViews() {
+    void SwapChain::create_image_views() {
         swap_chain_image_views_.resize(swap_chain_images_.size());
         for (size_t i = 0; i < swap_chain_images_.size(); i++) {
-            VkImageViewCreateInfo viewInfo {};
-            viewInfo.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-            viewInfo.image                           = swap_chain_images_[i];
-            viewInfo.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
-            viewInfo.format                          = swap_chain_image_format_;
-            viewInfo.subresourceRange.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
-            viewInfo.subresourceRange.baseMipLevel   = 0;
-            viewInfo.subresourceRange.levelCount     = 1;
-            viewInfo.subresourceRange.baseArrayLayer = 0;
-            viewInfo.subresourceRange.layerCount     = 1;
+            VkImageViewCreateInfo viewInfo {
+                .sType      = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+                .pNext      = nullptr,
+                .flags      = 0,
+                .image      = swap_chain_images_[i],
+                .viewType   = VK_IMAGE_VIEW_TYPE_2D,
+                .format     = swap_chain_image_format_,
+                .components = {},
+                .subresourceRange {
+                    .aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT,
+                    .baseMipLevel   = 0,
+                    .levelCount     = 1,
+                    .baseArrayLayer = 0,
+                    .layerCount     = 1
+                }
+            };
 
             if (vkCreateImageView(device_.device(), &viewInfo, nullptr, &swap_chain_image_views_[i]) !=
                 VK_SUCCESS) {
@@ -271,9 +277,14 @@ namespace Vengine {
         const VkSubpassDescription subpass {
             .flags                   = 0,
             .pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS,
+            .inputAttachmentCount    = 0,
+            .pInputAttachments       = nullptr,
             .colorAttachmentCount    = 1,
             .pColorAttachments       = &color_attachment_ref,
+            .pResolveAttachments     = nullptr,
             .pDepthStencilAttachment = &depth_attachment_ref,
+            .preserveAttachmentCount = 0,
+            .pPreserveAttachments    = nullptr
         };
 
         constexpr VkSubpassDependency dependency {
@@ -309,7 +320,7 @@ namespace Vengine {
         }
     }
 
-    void SwapChain::createFramebuffers() {
+    void SwapChain::create_framebuffers() {
         swap_chain_framebuffers_.resize(image_count());
         for (size_t i = 0; i < image_count(); i++) {
             std::array attachments {
@@ -342,7 +353,7 @@ namespace Vengine {
         }
     }
 
-    void SwapChain::createDepthResources() {
+    void SwapChain::create_depth_resources() {
         const VkFormat depth_format = find_depth_format();
 
         auto [width, height] = swap_chain_extent();
