@@ -32,7 +32,9 @@ Vulkan = executable(
         'src/swap_chain.h',
         'src/swap_chain.cpp',
         'src/model.h',
-        'src/model.cpp'
+        'src/model.cpp',
+        'src/game_object.h',
+        'src/game_object.cpp'
     ],
     # include_directories : [volk_inc, vma_inc],
     dependencies : [glfw_dep, vulkan_dep, glm_dep],

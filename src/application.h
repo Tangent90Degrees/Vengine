@@ -9,7 +9,7 @@
 #include <filesystem>
 #include <memory>
 #include "device.h"
-#include "model.h"
+#include "game_object.h"
 #include "pipeline.h"
 #include "swap_chain.h"
 #include "window.h"
@@ -36,16 +36,17 @@ namespace Vengine {
         VkPipelineLayout             pipeline_layout_ = VK_NULL_HANDLE;
         std::unique_ptr<Pipeline>    pipeline_;
         std::vector<VkCommandBuffer> command_buffers_;
-        std::unique_ptr<Model>       model_;
+        std::vector<GameObject>      game_objects_;
 
         void create_pipeline();
         void create_pipeline_layout();
         void create_command_buffers();
         void free_command_buffers();
-        void load_model();
         void draw_frame();
         void recreate_swap_chain();
         void record_command_buffers(size_t img_index) const;
+        void load_game_objects();
+        void render_game_objects(VkCommandBuffer command_buffer) const;
     };
 }
 

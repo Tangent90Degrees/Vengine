@@ -8,23 +8,23 @@
 #define GLM_FORCE_RADIANS
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
 
 #include "application.h"
 
 namespace Vengine {
     namespace {
         struct SimplePushConstantData {
-            glm::vec2             offset;
-            alignas(16) glm::vec3 color;
+            glm::mat2 transform { 1.F };
+            glm::vec2 offset;
+            alignas(16)
+            glm::vec3 color;
         };
     }
 
     Application::Application() {
-        load_model();
-
-        // Create pipeline layout
+        load_game_objects();
         create_pipeline_layout();
-
         recreate_swap_chain();
         create_command_buffers();
     }
@@ -117,25 +117,6 @@ namespace Vengine {
     }
 
 
-    void Application::load_model() {
-        std::vector<Model::Vertex> vertices {
-            {
-                .position { 0.0F, -0.5F },
-                .color { 1.0F, 0.0F, 0.0F }
-            },
-            {
-                .position = { 0.5F, 0.5F },
-                .color { 0.0F, 1.0F, 0.0F }
-            },
-            {
-                .position = { -0.5F, 0.5F },
-                .color { 0.0F, 0.0F, 1.0F }
-            }
-        };
-        model_ = std::make_unique<Model>(device_, vertices);
-    }
-
-
     void Application::draw_frame() {
         uint32_t img_index;
         auto     res = swap_chain_->acquire_next_image(&img_index);
@@ -187,10 +168,6 @@ namespace Vengine {
 
 
     void Application::record_command_buffers(const size_t img_index) const {
-        static size_t frame = 0;
-
-        frame = (frame + 1) % 1000;
-
         constexpr VkCommandBufferBeginInfo begin_info {
             .sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .pNext            = nullptr,
@@ -237,28 +214,63 @@ namespace Vengine {
         vkCmdSetViewport(command_buffers_[img_index], 0, 1, &viewport);
         vkCmdSetScissor(command_buffers_[img_index], 0, 1, &scissor);
 
-        pipeline_->bind(command_buffers_[img_index]);
-        model_->bind(command_buffers_[img_index]);
+        render_game_objects(command_buffers_[img_index]);
 
-        for (size_t i = 0; i < 4; ++i) {
+        vkCmdEndRenderPass(command_buffers_[img_index]);
+        if (vkEndCommandBuffer(command_buffers_[img_index]) != VK_SUCCESS) {
+            throw std::runtime_error("Failed to record command buffer");
+        }
+    }
+
+
+    void Application::load_game_objects() {
+        std::vector<Model::Vertex> vertices {
+            {
+                .position { 0.F, -0.5F },
+                .color { 1.F, 0.F, 0.F }
+            },
+            {
+                .position = { 0.5F, 0.5F },
+                .color { 0.F, 1.F, 0.F }
+            },
+            {
+                .position = { -0.5F, 0.5F },
+                .color { 0.F, 0.F, 1.F }
+            }
+        };
+        const auto model = std::make_shared<Model>(device_, vertices);
+
+        auto triangle  = GameObject::create();
+        triangle.model = model;
+        triangle.color = { .1F, .8F, .1F };
+
+        triangle.transform.translation.x = .2F;
+        triangle.transform.scale         = { 2.F, .5F };
+        triangle.transform.rotation      = .25F * glm::two_pi<float>();
+
+        game_objects_.push_back(std::move(triangle));
+    }
+
+
+    void Application::render_game_objects(const VkCommandBuffer command_buffer) const {
+        pipeline_->bind(command_buffer);
+
+        for (const auto &obj : game_objects_) {
             SimplePushConstantData push {
-                .offset = { -0.5F + frame * 0.002F, -0.4F + static_cast<float>(i) * 0.25F },
-                .color  = { 0.0F, 0.0F, 0.2F + static_cast<float>(i) * 0.2F },
+                .transform = obj.transform.mat(),
+                .offset    = obj.transform.translation,
+                .color     = obj.color
             };
             vkCmdPushConstants(
-                command_buffers_[img_index],
+                command_buffer,
                 pipeline_layout_,
                 VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                 0,
                 sizeof(SimplePushConstantData),
                 &push
             );
-            model_->draw(command_buffers_[img_index]);
-        }
-
-        vkCmdEndRenderPass(command_buffers_[img_index]);
-        if (vkEndCommandBuffer(command_buffers_[img_index]) != VK_SUCCESS) {
-            throw std::runtime_error("Failed to record command buffer");
+            obj.model->bind(command_buffer);
+            obj.model->draw(command_buffer);
         }
     }
 }
