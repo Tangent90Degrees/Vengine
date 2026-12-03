@@ -39,6 +39,7 @@ namespace Vengine {
         std::unique_ptr<Model>       model_;
 
         void create_pipeline();
+        void create_pipeline_layout();
         void create_command_buffers();
         void free_command_buffers();
         void load_model();

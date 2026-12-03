@@ -3,35 +3,29 @@
  * Created by Victor Liu on 11/23/26.
  */
 
-#include "application.h"
 #include <stdexcept>
 
+#define GLM_FORCE_RADIANS
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#include <glm/glm.hpp>
+
+#include "application.h"
+
 namespace Vengine {
+    namespace {
+        struct SimplePushConstantData {
+            glm::vec2             offset;
+            alignas(16) glm::vec3 color;
+        };
+    }
+
     Application::Application() {
         load_model();
 
         // Create pipeline layout
-        constexpr VkPipelineLayoutCreateInfo layout_info {
-            .sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-            .pNext                  = nullptr,
-            .flags                  = 0,
-            .setLayoutCount         = 0,
-            .pSetLayouts            = nullptr,
-            .pushConstantRangeCount = 0,
-            .pPushConstantRanges    = nullptr
-        };
-        if (
-            vkCreatePipelineLayout(
-                device_.device(), &layout_info, nullptr, &pipeline_layout_
-            ) != VK_SUCCESS
-        ) {
-            throw std::runtime_error("Failed to create pipeline layout");
-        }
+        create_pipeline_layout();
 
-        // Create pipeline
         recreate_swap_chain();
-
-        // Create command buffers
         create_command_buffers();
     }
 
@@ -62,6 +56,33 @@ namespace Vengine {
             std::filesystem::path(SHADER_DIR) / "simple.frag.spv",
             pipeline_config
         );
+    }
+
+
+    void Application::create_pipeline_layout() {
+        VkPushConstantRange push_constant_range {
+            .stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+            .offset     = 0,
+            .size       = sizeof(SimplePushConstantData)
+        };
+
+        const VkPipelineLayoutCreateInfo layout_info {
+            .sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+            .pNext                  = nullptr,
+            .flags                  = 0,
+            .setLayoutCount         = 0,
+            .pSetLayouts            = nullptr,
+            .pushConstantRangeCount = 1,
+            .pPushConstantRanges    = &push_constant_range
+        };
+
+        if (
+            vkCreatePipelineLayout(
+                device_.device(), &layout_info, nullptr, &pipeline_layout_
+            ) != VK_SUCCESS
+        ) {
+            throw std::runtime_error("Failed to create pipeline layout");
+        }
     }
 
 
@@ -166,6 +187,10 @@ namespace Vengine {
 
 
     void Application::record_command_buffers(const size_t img_index) const {
+        static size_t frame = 0;
+
+        frame = (frame + 1) % 1000;
+
         constexpr VkCommandBufferBeginInfo begin_info {
             .sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .pNext            = nullptr,
@@ -177,7 +202,7 @@ namespace Vengine {
         }
 
         std::array<VkClearValue, 2> clear_values {};
-        clear_values[0].color        = { { 0.1F, 0.1F, 0.1F, 0.1F } };
+        clear_values[0].color        = { { 0.01F, 0.01F, 0.01F, 1.0F } };
         clear_values[1].depthStencil = { .depth = 1.0F, .stencil = 0 };
 
         const VkRenderPassBeginInfo render_pass_begin_info {
@@ -214,7 +239,22 @@ namespace Vengine {
 
         pipeline_->bind(command_buffers_[img_index]);
         model_->bind(command_buffers_[img_index]);
-        model_->draw(command_buffers_[img_index]);
+
+        for (size_t i = 0; i < 4; ++i) {
+            SimplePushConstantData push {
+                .offset = { -0.5F + frame * 0.002F, -0.4F + static_cast<float>(i) * 0.25F },
+                .color  = { 0.0F, 0.0F, 0.2F + static_cast<float>(i) * 0.2F },
+            };
+            vkCmdPushConstants(
+                command_buffers_[img_index],
+                pipeline_layout_,
+                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                0,
+                sizeof(SimplePushConstantData),
+                &push
+            );
+            model_->draw(command_buffers_[img_index]);
+        }
 
         vkCmdEndRenderPass(command_buffers_[img_index]);
         if (vkEndCommandBuffer(command_buffers_[img_index]) != VK_SUCCESS) {
