@@ -378,6 +378,8 @@ namespace Vengine {
     void SwapChain::create_depth_resources() {
         const VkFormat depth_format = find_depth_format();
 
+        swap_chain_depth_format_ = depth_format;
+
         auto [width, height] = swap_chain_extent();
 
         depth_images_.resize(image_count());

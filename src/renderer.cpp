@@ -65,7 +65,8 @@ namespace Vengine {
             throw std::runtime_error("Failed to submit command buffer");
         }
 
-        is_frame_started_ = false;
+        is_frame_started_    = false;
+        current_frame_index_ = (current_frame_index_ + 1) % SwapChain::MAX_FRAMES_IN_FLIGHT;
     }
 
 
@@ -125,7 +126,7 @@ namespace Vengine {
 
 
     void Renderer::create_command_buffers() {
-        command_buffers_.resize(swap_chain_->image_count());
+        command_buffers_.resize(SwapChain::MAX_FRAMES_IN_FLIGHT);
 
         const VkCommandBufferAllocateInfo alloc_info {
             .sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
@@ -167,10 +168,11 @@ namespace Vengine {
         if (swap_chain_ == nullptr) {
             swap_chain_ = std::make_unique<SwapChain>(device_, extent);
         } else {
-            swap_chain_ = std::make_unique<SwapChain>(device_, extent, std::move(swap_chain_));
-            if (swap_chain_->image_count() != command_buffers_.size()) {
-                free_command_buffers();
-                create_command_buffers();
+            std::shared_ptr old_swap_chain = std::move(swap_chain_);
+            swap_chain_                    = std::make_unique<SwapChain>(device_, extent, old_swap_chain);
+
+            if (!old_swap_chain->same_swap_format_as(*swap_chain_)) {
+                throw std::runtime_error("Swap chain image(or depth) format has changed");
             }
         }
 

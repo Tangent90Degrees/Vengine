@@ -44,6 +44,11 @@ namespace Vengine {
         VkResult acquire_next_image(uint32_t *image_index) const;
         VkResult submit_command_buffers(const VkCommandBuffer *buffers, const uint32_t *image_index);
 
+        [[nodiscard]] bool same_swap_format_as(const SwapChain &other) const {
+            return swap_chain_image_format_ == other.swap_chain_image_format_ &&
+                   swap_chain_depth_format_ == other.swap_chain_depth_format_;
+        }
+
     private:
         void init();
         void create_swap_chain();
@@ -64,6 +69,7 @@ namespace Vengine {
         [[nodiscard]] VkExtent2D choose_swap_extent(const VkSurfaceCapabilitiesKHR &capabilities) const;
 
         VkFormat   swap_chain_image_format_;
+        VkFormat   swap_chain_depth_format_;
         VkExtent2D swap_chain_extent_;
 
         std::vector<VkFramebuffer> swap_chain_framebuffers_;

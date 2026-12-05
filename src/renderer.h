@@ -30,7 +30,12 @@ namespace Vengine {
 
         [[nodiscard]] VkCommandBuffer current_command_buffer() const {
             assert(is_frame_started_ && "Cannot get command buffer when frame not in progress");
-            return command_buffers_[current_image_index_];
+            return command_buffers_[current_frame_index_];
+        }
+
+        [[nodiscard]] size_t frame_index() const {
+            assert(is_frame_started_ && "Cannot get frame index when frame not in progress");
+            return current_frame_index_;
         }
 
         VkCommandBuffer begin_frame();
@@ -47,6 +52,7 @@ namespace Vengine {
         std::vector<VkCommandBuffer> command_buffers_;
 
         uint32_t current_image_index_ = 0;
+        size_t   current_frame_index_ = 0;
         bool     is_frame_started_    = false;
 
         void create_command_buffers();
