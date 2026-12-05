@@ -7,11 +7,10 @@
 #define VENGINE_APPLICATION_H
 
 #include <filesystem>
-#include <memory>
+
 #include "device.h"
 #include "game_object.h"
-#include "pipeline.h"
-#include "swap_chain.h"
+#include "renderer.h"
 #include "window.h"
 
 namespace Vengine {
@@ -29,24 +28,13 @@ namespace Vengine {
         void run();
 
     private:
-        Window window_ { WIDTH, HEIGHT, "Hello Vulkan" };
-        Device device_ { window_ };
+        Window   window_ { WIDTH, HEIGHT, "Hello Vulkan" };
+        Device   device_ { window_ };
+        Renderer renderer_ { window_, device_ };
 
-        std::unique_ptr<SwapChain>   swap_chain_;
-        VkPipelineLayout             pipeline_layout_ = VK_NULL_HANDLE;
-        std::unique_ptr<Pipeline>    pipeline_;
-        std::vector<VkCommandBuffer> command_buffers_;
-        std::vector<GameObject>      game_objects_;
+        std::vector<GameObject> game_objects_;
 
-        void create_pipeline();
-        void create_pipeline_layout();
-        void create_command_buffers();
-        void free_command_buffers();
-        void draw_frame();
-        void recreate_swap_chain();
-        void record_command_buffers(size_t img_index) const;
         void load_game_objects();
-        void render_game_objects(VkCommandBuffer command_buffer) const;
     };
 }
 
